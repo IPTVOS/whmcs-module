@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Builds the WHMCS module's zip: iptvos-whmcs-<version>.zip with
+# modules/servers/iptvos/ (LICENSE and README.md inside it), to unpack into
+# the WHMCS folder. The version is Module::VERSION (lib/Service.php); the files carry the
+# time of the last commit, so the same commit gives the same zip.
+#
+#   integrations/whmcs/build.sh [OUTDIR]     default integrations/whmcs/dist
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+OUT="${1:-$HERE/dist}"
+VERSION="$(sed -n "s/.*const VERSION = '\([^']*\)'.*/\1/p" "$HERE/modules/servers/iptvos/lib/Service.php")"
+[ -n "$VERSION" ] || { echo "no Module::VERSION in lib/Service.php" >&2; exit 1; }
+EPOCH="$(git -C "$HERE" log -1 --format=%ct -- . 2>/dev/null || true)"
+mkdir -p "$OUT"
+ZIP="$OUT/iptvos-whmcs-$VERSION.zip"
+python3 - "$HERE" "$ZIP" "${EPOCH:-315532800}" <<'EOF'
+import os, sys, time, zipfile
+here, out, epoch = sys.argv[1], sys.argv[2], int(sys.argv[3])
+stamp = time.gmtime(max(epoch, 315532800))[:6]
+mod = "modules/servers/iptvos/"
+files = [("LICENSE", mod + "LICENSE"), ("README.md", mod + "README.md")]
+for root, dirs, names in os.walk(os.path.join(here, "modules")):
+    dirs.sort()
+    files += [(os.path.relpath(os.path.join(root, n), here),) * 2 for n in sorted(names)]
+tmp = out + ".tmp"
+with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+    for f, name in files:
+        info = zipfile.ZipInfo(name, stamp)
+        info.external_attr = 0o644 << 16
+        info.compress_type = zipfile.ZIP_DEFLATED
+        with open(os.path.join(here, f), "rb") as fh:
+            z.writestr(info, fh.read())
+os.replace(tmp, out)
+print(out, len(files), "files")
+EOF

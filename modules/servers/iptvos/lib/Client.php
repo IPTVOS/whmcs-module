@@ -1,0 +1,263 @@
+<?php
+// The Reseller API v1 of an IPTV OS panel (core/internal/apiv1/openapi.json).
+
+declare(strict_types=1);
+
+namespace IptvOs\Whmcs;
+
+/** A failed call: the panel's stable error code, or "network" without an answer. */
+final class ApiError extends \RuntimeException
+{
+    public function __construct(
+        public readonly string $errorCode,
+        string $message,
+        public readonly int $httpStatus = 0,
+    ) {
+        parent::__construct($message);
+    }
+
+    /** For WHMCS: the panel's message and the code ("Not enough credits. [insufficient_credits]"). */
+    public function forWhmcs(): string
+    {
+        return rtrim($this->getMessage(), ' .') . '. [' . $this->errorCode . ']';
+    }
+}
+
+final class Client
+{
+    /** The calls of one answer: retried with the same Idempotency-Key, so they cannot charge twice. */
+    private const RETRY_STATUS = [429, 502, 503, 504];
+
+    /** @var callable(string,string,string,array<string>):void|null */
+    private $log;
+    /** @var callable(int):void */
+    private $sleep;
+    /**
+     * Whether the last write was answered from the panel's idempotency store
+     * on its first try: an earlier call did the work. (A replay after a lost
+     * answer of this call is this call's own result.)
+     */
+    public bool $replayed = false;
+
+    /**
+     * @param callable(string,string,string,array<string>):void|null $log  action, request, response, secrets to mask
+     * @param callable(int):void|null $sleep  seconds (the tests do not wait)
+     */
+    public function __construct(
+        private string $base,
+        private string $apiKey,
+        private Transport $transport,
+        ?callable $log = null,
+        private int $timeout = 30,
+        private int $retries = 2,
+        ?callable $sleep = null,
+    ) {
+        $this->log = $log;
+        $this->sleep = $sleep ?? static function (int $s): void {
+            sleep($s);
+        };
+    }
+
+    /**
+     * The panel's address from WHMCS' server: the hostname (maybe with a
+     * scheme, a port or a path) and "Secure". Without a scheme: https.
+     */
+    public static function baseUrl(string $hostname, bool $secure = true, string $port = ''): string
+    {
+        $h = trim($hostname);
+        if (!preg_match('~^https?://~i', $h)) {
+            $h = ($secure ? 'https://' : 'http://') . $h;
+        }
+        $h = rtrim($h, '/');
+        $h = preg_replace('~/api(/v1)?$~', '', $h) ?? $h;
+        if ($port !== '' && ctype_digit($port) && !preg_match('~^https?://[^/]+:\d+~i', $h)) {
+            $default = str_starts_with(strtolower($h), 'https://') ? '443' : '80';
+            if ($port !== $default) {
+                $h = preg_replace('~^(https?://[^/]+)~i', '$1:' . $port, $h) ?? $h;
+            }
+        }
+        return $h;
+    }
+
+    public function panelUrl(): string
+    {
+        return $this->base;
+    }
+
+    /** @return array<string,mixed> */
+    public function ping(): array
+    {
+        return $this->call('GET', '/ping', 'ping');
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function packages(): array
+    {
+        return $this->call('GET', '/packages', 'packages')['packages'] ?? [];
+    }
+
+    /** @return array<string,mixed> */
+    public function credits(): array
+    {
+        return $this->call('GET', '/credits', 'credits');
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function findLines(string $field, string $value): array
+    {
+        return $this->call('GET', '/lines?' . http_build_query([$field => $value]), 'find-lines')['lines'] ?? [];
+    }
+
+    /** @return array<string,mixed> */
+    public function getLine(int $id): array
+    {
+        return $this->call('GET', '/lines/' . $id, 'get-line');
+    }
+
+    /** @return array<string,mixed> */
+    public function access(int $id): array
+    {
+        return $this->call('GET', '/lines/' . $id . '/access', 'access');
+    }
+
+    /**
+     * @param array<string,mixed> $body
+     * @return array<string,mixed>
+     */
+    public function createLine(array $body, string $idemKey): array
+    {
+        return $this->call('POST', '/lines', 'create', $body, $idemKey);
+    }
+
+    /** @return array<string,mixed> */
+    public function deleteLine(int $id, string $idemKey): array
+    {
+        return $this->call('DELETE', '/lines/' . $id, 'terminate', null, $idemKey);
+    }
+
+    /** @return array<string,mixed> */
+    public function suspend(int $id, string $reason, string $idemKey): array
+    {
+        return $this->call('POST', '/lines/' . $id . '/suspend', 'suspend', $reason !== '' ? ['reason' => $reason] : [], $idemKey);
+    }
+
+    /** @return array<string,mixed> */
+    public function unsuspend(int $id, string $idemKey): array
+    {
+        return $this->call('POST', '/lines/' . $id . '/unsuspend', 'unsuspend', [], $idemKey);
+    }
+
+    /** @return array<string,mixed> */
+    public function renew(int $id, ?int $packageId, string $idemKey): array
+    {
+        return $this->call('POST', '/lines/' . $id . '/renew', 'renew', $packageId ? ['package_id' => $packageId] : [], $idemKey);
+    }
+
+    /** @return array<string,mixed> {line, charged} */
+    public function changePackage(int $id, int $packageId, string $idemKey): array
+    {
+        return $this->call('POST', '/lines/' . $id . '/change-package', 'change-package', ['package_id' => $packageId], $idemKey);
+    }
+
+    /** @return array<string,mixed> */
+    public function setPassword(int $id, string $password, string $idemKey): array
+    {
+        return $this->call('POST', '/lines/' . $id . '/password', 'password', ['password' => $password], $idemKey);
+    }
+
+    /**
+     * One API call. Without an answer, on 429, 502–504 and while the same
+     * key still runs (409 idempotency_in_progress) it is retried with the
+     * same Idempotency-Key: the panel then answers the first result again
+     * instead of charging a second time. Writes without a key are not retried.
+     *
+     * @param array<string,mixed>|null $body
+     * @return array<string,mixed>
+     */
+    private function call(string $method, string $path, string $action, ?array $body = null, ?string $idemKey = null): array
+    {
+        $url = $this->base . '/api/v1' . $path;
+        $headers = [
+            'Authorization' => 'Bearer ' . $this->apiKey,
+            'Accept' => 'application/json',
+            'User-Agent' => 'IPTVOS-WHMCS/' . Module::VERSION,
+        ];
+        $json = null;
+        if ($body !== null) {
+            $json = json_encode((object) $body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            $headers['Content-Type'] = 'application/json';
+        }
+        if ($idemKey !== null) {
+            $headers['Idempotency-Key'] = $idemKey;
+        }
+        $retryable = $method === 'GET' || $idemKey !== null;
+        $secrets = [$this->apiKey];
+        if (is_array($body) && isset($body['password']) && is_string($body['password'])) {
+            $secrets[] = $body['password'];
+        }
+        $this->replayed = false;
+
+        for ($attempt = 0; ; $attempt++) {
+            $again = $retryable && $attempt < $this->retries;
+            $request = $method . ' ' . $url . ($idemKey !== null ? "\nIdempotency-Key: " . $idemKey : '') . ($json !== null ? "\n\n" . $json : '');
+            try {
+                $res = $this->transport->send($method, $url, $headers, $json, $this->timeout);
+            } catch (TransportError $e) {
+                $this->logCall($action, $request, 'no answer: ' . $e->getMessage(), $secrets);
+                if ($again) {
+                    ($this->sleep)($attempt + 1);
+                    continue;
+                }
+                throw new ApiError('network', 'The panel did not answer (' . $e->getMessage() . ')');
+            }
+            $data = json_decode($res->body, true);
+            if (is_array($data)) {
+                foreach (['password', 'portal'] as $k) {
+                    if (isset($data[$k]) && is_string($data[$k]) && $data[$k] !== '') {
+                        $secrets[] = $data[$k];
+                    }
+                }
+            }
+            $this->logCall($action, $request, 'HTTP ' . $res->status . "\n\n" . $res->body, $secrets);
+
+            if ($res->status >= 200 && $res->status < 300) {
+                if (!is_array($data)) {
+                    throw new ApiError('bad_answer', 'The panel answered something that is not JSON (is the hostname the panel?)', $res->status);
+                }
+                $this->replayed = $attempt === 0 && ($res->headers['idempotent-replayed'] ?? '') === 'true';
+                return $data;
+            }
+            $code = is_array($data) && isset($data['error']['code']) && is_string($data['error']['code']) ? $data['error']['code'] : '';
+            $msg = is_array($data) && isset($data['error']['message']) && is_string($data['error']['message']) ? $data['error']['message'] : '';
+            if ($again && (in_array($res->status, self::RETRY_STATUS, true) || $code === 'idempotency_in_progress')) {
+                ($this->sleep)($attempt + 1);
+                continue;
+            }
+            if ($code === '') {
+                $code = match (true) {
+                    $res->status === 401 => 'unauthorized',
+                    $res->status === 403 => 'forbidden',
+                    $res->status === 404 => 'not_found',
+                    $res->status === 429 => 'rate_limited',
+                    $res->status >= 500 => 'internal_error',
+                    default => 'http_' . $res->status,
+                };
+            }
+            if ($msg === '') {
+                $msg = $res->status === 404 && !is_array($data)
+                    ? 'Not found (is this an IPTV OS panel with the Reseller API, version 1.1 or newer?)'
+                    : 'The panel answered HTTP ' . $res->status;
+            }
+            throw new ApiError($code, $msg, $res->status);
+        }
+    }
+
+    /** @param list<string> $secrets */
+    private function logCall(string $action, string $request, string $response, array $secrets): void
+    {
+        if ($this->log === null) {
+            return;
+        }
+        ($this->log)($action, Mask::apply($request, $secrets), Mask::apply($response, $secrets), $secrets);
+    }
+}

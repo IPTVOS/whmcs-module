@@ -1,0 +1,165 @@
+<?php
+
+declare(strict_types=1);
+
+namespace IptvOs\Whmcs\Tests;
+
+use IptvOs\Whmcs\ApiError;
+use IptvOs\Whmcs\Client;
+use PHPUnit\Framework\TestCase;
+
+final class ClientTest extends TestCase
+{
+    private const KEY = 'ipk_testkey_0123456789abcdef';
+
+    /** @var list<array{string,string,string,array<string>}> */
+    private array $log = [];
+    /** @var list<int> */
+    private array $slept = [];
+
+    private function client(FakePanel $p, int $retries = 2): Client
+    {
+        $this->log = [];
+        $this->slept = [];
+        return new Client('https://panel.example.com', self::KEY, $p, function (string $a, string $req, string $res, array $secrets): void {
+            $this->log[] = [$a, $req, $res, $secrets];
+        }, 30, $retries, function (int $s): void {
+            $this->slept[] = $s;
+        });
+    }
+
+    public function testBaseUrl(): void
+    {
+        $this->assertSame('https://panel.example.com', Client::baseUrl('panel.example.com'));
+        $this->assertSame('http://panel.example.com', Client::baseUrl('panel.example.com', false));
+        $this->assertSame('https://panel.example.com', Client::baseUrl('https://panel.example.com/'));
+        $this->assertSame('https://panel.example.com', Client::baseUrl('https://panel.example.com/api/v1'));
+        $this->assertSame('https://panel.example.com:8443', Client::baseUrl('panel.example.com', true, '8443'));
+        $this->assertSame('https://panel.example.com', Client::baseUrl('panel.example.com', true, '443'));
+        $this->assertSame('https://panel.example.com:9000', Client::baseUrl('https://panel.example.com:9000', true, '8443'));
+    }
+
+    public function testSendsKeyAndIdempotencyKey(): void
+    {
+        $p = (new FakePanel())->on('POST /lines/42/suspend', 200, line(42, ['status' => 'suspended']));
+        $line = $this->client($p)->suspend(42, 'Overdue on Invoice #9', 'whmcs:501:suspend:1764300000');
+        $this->assertSame('suspended', $line['status']);
+        $r = $p->requests[0];
+        $this->assertSame('https://panel.example.com/api/v1/lines/42/suspend', $r['url']);
+        $this->assertSame('Bearer ' . self::KEY, $r['headers']['Authorization']);
+        $this->assertSame('whmcs:501:suspend:1764300000', $r['headers']['Idempotency-Key']);
+        $this->assertSame('application/json', $r['headers']['Content-Type']);
+        $this->assertSame(['reason' => 'Overdue on Invoice #9'], $r['body']);
+    }
+
+    public function testRetriesATimeoutWithTheSameKey(): void
+    {
+        $p = (new FakePanel())->timeout('POST /lines/42/renew')->on('POST /lines/42/renew', 200, line(42), ['idempotent-replayed' => 'true']);
+        $c = $this->client($p);
+        $c->renew(42, 7, 'whmcs:501:renew:88');
+        $this->assertCount(2, $p->requests);
+        $this->assertSame('whmcs:501:renew:88', $p->requests[0]['headers']['Idempotency-Key']);
+        $this->assertSame('whmcs:501:renew:88', $p->requests[1]['headers']['Idempotency-Key']);
+        $this->assertSame($p->requests[0]['body'], $p->requests[1]['body']);
+        $this->assertFalse($c->replayed, 'the replay of its own lost answer');
+        $this->assertSame([1], $this->slept);
+
+        $p2 = (new FakePanel())->on('POST /lines/42/renew', 200, line(42), ['idempotent-replayed' => 'true']);
+        $c2 = $this->client($p2);
+        $c2->renew(42, 7, 'whmcs:501:renew:88');
+        $this->assertTrue($c2->replayed, 'an earlier call did it');
+    }
+
+    public function testRetriesWhileTheKeyIsInProgressAndOn503(): void
+    {
+        $p = (new FakePanel())
+            ->fail('POST /lines', 'idempotency_in_progress', 'Still running.', 409)
+            ->on('POST /lines', 503, null)
+            ->on('POST /lines', 201, line(42));
+        $this->assertSame(42, $this->client($p)->createLine(['package_id' => 7], 'whmcs:501:create:1')['id']);
+        $this->assertCount(3, $p->requests);
+        $this->assertSame([1, 2], $this->slept);
+    }
+
+    public function testGivesUpAfterTheRetries(): void
+    {
+        $p = (new FakePanel())->timeout('POST /lines');
+        try {
+            $this->client($p)->createLine(['package_id' => 7], 'whmcs:501:create:1');
+            $this->fail('no error');
+        } catch (ApiError $e) {
+            $this->assertSame('network', $e->errorCode);
+        }
+        $this->assertCount(3, $p->requests);
+    }
+
+    public function testStableErrorCode(): void
+    {
+        $p = (new FakePanel())->fail('POST /lines', 'insufficient_credits', 'Not enough credits.', 422);
+        try {
+            $this->client($p)->createLine(['package_id' => 7], 'whmcs:501:create:1');
+            $this->fail('no error');
+        } catch (ApiError $e) {
+            $this->assertSame('insufficient_credits', $e->errorCode);
+            $this->assertSame(422, $e->httpStatus);
+            $this->assertSame('Not enough credits. [insufficient_credits]', $e->forWhmcs());
+        }
+        $this->assertCount(1, $p->requests, 'a refusal is not retried');
+    }
+
+    public function testErrorWithoutJson(): void
+    {
+        $p = (new FakePanel())->on('GET /ping', 401, null);
+        try {
+            $this->client($p)->ping();
+            $this->fail('no error');
+        } catch (ApiError $e) {
+            $this->assertSame('unauthorized', $e->errorCode);
+        }
+    }
+
+    public function testNonJsonSuccessIsAnError(): void
+    {
+        $p = new FakePanel();
+        $p->on('GET /ping', 200, null);
+        $this->expectException(ApiError::class);
+        $this->client($p)->ping();
+    }
+
+    public function testFindLinesQuery(): void
+    {
+        $p = (new FakePanel())->on('GET /lines', 200, ['lines' => [line(42)]]);
+        $this->assertSame(42, $this->client($p)->findLines('external_ref', '501')[0]['id']);
+        $this->assertSame('/lines?external_ref=501', $p->requests[0]['path']);
+    }
+
+    public function testMaskGoEscapes(): void
+    {
+        $portal = 'https://tv.example.com/p/?a=1&b=Zx81kq';
+        $this->assertSame('{"portal":"********"}', \IptvOs\Whmcs\Mask::apply('{"portal":"https://tv.example.com/p/?a=1\\u0026b=Zx81kq"}', [$portal]));
+    }
+
+    public function testLogMasksKeyPasswordAndPortal(): void
+    {
+        $access = [
+            'kind' => 'line', 'server' => 'https://tv.example.com', 'username' => 'demo1234', 'password' => 'S3cret+Pass',
+            'm3u' => 'https://tv.example.com/get.php?username=demo1234&password=S3cret%2BPass&type=m3u',
+            'portal' => 'https://tv.example.com/p/Zx81kq/c/',
+        ];
+        $p = (new FakePanel())
+            ->on('POST /lines/42/password', 200, line(42))
+            ->on('GET /lines/42/access', 200, $access);
+        $c = $this->client($p);
+        $c->setPassword(42, 'N3wPassw0rd', 'whmcs:501:password:1');
+        $c->access(42);
+        $all = json_encode(array_map(static fn (array $l): array => [$l[1], $l[2]], $this->log), JSON_UNESCAPED_SLASHES);
+        $this->assertStringNotContainsString(self::KEY, $all);
+        $this->assertStringNotContainsString('N3wPassw0rd', $all);
+        $this->assertStringNotContainsString('S3cret+Pass', $all);
+        $this->assertStringNotContainsString('S3cret%2BPass', $all);
+        $this->assertStringNotContainsString('Zx81kq', $all);
+        $this->assertStringContainsString('demo1234', $all);
+        $this->assertStringContainsString('Idempotency-Key: whmcs:501:password:1', $this->log[0][1]);
+        $this->assertContains('S3cret+Pass', $this->log[1][3], 'the secrets go to logModuleCall\'s replace list too');
+    }
+}
