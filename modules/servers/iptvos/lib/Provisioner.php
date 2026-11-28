@@ -40,6 +40,11 @@ final class Provisioner
         } catch (ApiError $e) {
             return ['success' => false, 'error' => $e->forWhmcs()];
         }
+        $api = (int) ($p['api_version'] ?? 0);
+        if ($api < Module::API_VERSION) {
+            return ['success' => false, 'error' => 'The panel speaks API v' . $api . ', this module needs v' . Module::API_VERSION
+                . '. Update the panel, or use the module the panel offers (Account › API keys › WHMCS module).'];
+        }
         $scopes = is_array($p['scopes'] ?? null) ? $p['scopes'] : [];
         $missing = array_values(array_diff(['lines:read', 'lines:write', 'packages:read'], $scopes));
         if ($missing !== [] && !in_array('account:admin', $scopes, true)) {
@@ -348,7 +353,7 @@ final class Provisioner
         try {
             $api = (int) ($this->client->ping()['api_version'] ?? 0);
             $f['Panel API'] = 'v' . $api . ($api > Module::API_VERSION
-                ? ' <span style="color:#c60">– newer than this module knows (v' . Module::API_VERSION . '): v1 keeps working, update the module from the panel (Settings › API keys › WHMCS module).</span>'
+                ? ' <span style="color:#c60">– newer than this module knows (v' . Module::API_VERSION . '): v1 keeps working, update the module from the panel (Account › API keys › WHMCS module).</span>'
                 : '');
         } catch (ApiError) {
             // the line answered: the tab shows it without the version

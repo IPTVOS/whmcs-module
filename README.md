@@ -10,8 +10,11 @@ Reseller API v1 (`/api/v1/ping` answers).
 
 ## Install
 
-1. Unpack `iptvos-whmcs-<version>.zip` into the WHMCS folder. It holds
-   `modules/servers/iptvos/` only.
+1. Download the module in the panel under **Account › API keys › WHMCS
+   module** (the version made for that panel; it is also a file of every
+   IPTV OS release) and unpack `iptvos-whmcs-<version>.zip` into the WHMCS
+   folder. It holds `modules/servers/iptvos/` only. To update, unpack the
+   newer zip over it.
 2. In the panel, create an API key under **Account › API keys** with the
    preset **WHMCS / provisioning** (lines, packages and credits). Limit it to
    your WHMCS server's IP address.
@@ -25,7 +28,8 @@ Reseller API v1 (`/api/v1/ping` answers).
      used for the **Open in panel** link.
    - Secure: on (https)
    - **Test Connection** calls `/api/v1/ping` and checks that the key may read
-     and write lines and read packages.
+     and write lines and read packages, and that the panel's API is not older
+     than the module needs.
 4. Create a product (type *Other*), then **Module Settings**: choose IPTV OS
    and the server group.
 

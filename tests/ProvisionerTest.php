@@ -284,6 +284,17 @@ final class ProvisionerTest extends TestCase
         $this->setUp();
         $this->panel->fail('GET /ping', 'ip_not_allowed', 'This address may not use the key.', 403);
         $this->assertSame(['success' => false, 'error' => 'This address may not use the key. [ip_not_allowed]'], $this->prov()->testConnection());
+
+        // a panel older than the module: refused; a newer one works (the admin tab warns)
+        $this->setUp();
+        $this->panel->on('GET /ping', 200, ['scopes' => ['lines:read', 'lines:write', 'packages:read']]);
+        $r = $this->prov()->testConnection();
+        $this->assertFalse($r['success']);
+        $this->assertStringContainsString('The panel speaks API v0, this module needs v1', $r['error']);
+
+        $this->setUp();
+        $this->panel->on('GET /ping', 200, ['api_version' => 2, 'scopes' => ['lines:read', 'lines:write', 'packages:read']]);
+        $this->assertSame(['success' => true, 'error' => ''], $this->prov()->testConnection());
     }
 
     public function testPackageOptions(): void
