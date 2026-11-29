@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace IptvOs\Whmcs\Tests;
 
+use IptvOs\Whmcs\Activity;
+use IptvOs\Whmcs\DbActivityLog;
+use IptvOs\Whmcs\Migrations;
 use IptvOs\Whmcs\Module;
 use IptvOs\Whmcs\Settings;
+use IptvOs\Whmcs\Whmcs;
 use PHPUnit\Framework\TestCase;
+use WHMCS\Config\Setting;
+use WHMCS\Database\Capsule;
 
 /** iptvos.php as WHMCS calls it, with its $params. */
 final class ModuleTest extends TestCase
@@ -19,11 +25,18 @@ final class ModuleTest extends TestCase
         Module::$transport = $this->panel;
         $GLOBALS['iptvos_test_log'] = [];
         $GLOBALS['iptvos_test_localapi'] = [];
+        $GLOBALS['iptvos_test_localapi_answer'] = ['result' => 'success'];
+        Capsule::reset();
+        DbActivityLog::forget();
+        Whmcs::$version = '9.0.1-release.1';
     }
 
     protected function tearDown(): void
     {
         Module::$transport = null;
+        Whmcs::$version = null;
+        Setting::$values = [];
+        $_SESSION = [];
     }
 
     /** @return array<string,mixed> */
@@ -105,5 +118,89 @@ final class ModuleTest extends TestCase
         $this->assertTrue(is_file(__DIR__ . '/../modules/servers/iptvos/' . $r['tabOverviewModuleOutputTemplate']));
         $this->assertSame(501, $r['templateVariables']['serviceid']);
         $this->assertSame('https://tv.example.com', $r['templateVariables']['server']);
+    }
+
+    public function testTestConnectionRefusesWhmcsBelow9(): void
+    {
+        Whmcs::$version = '8.13.6-release.1';
+        $r = iptvos_TestConnection($this->params());
+        $this->assertFalse($r['success']);
+        $this->assertSame('The IPTV OS module needs WHMCS 9.0 or newer; this is WHMCS 8.13.6-release.1.', $r['error']);
+        $this->assertSame([], $this->panel->requests, 'the panel is not asked');
+    }
+
+    public function testTestConnectionInTheAdminsLanguage(): void
+    {
+        Setting::$values['Language'] = 'german';
+        $this->panel->on('GET /ping', 200, ['api_version' => 1, 'scopes' => ['lines:read']]);
+        $r = iptvos_TestConnection($this->params());
+        $this->assertSame('Dem API-Key fehlen die Berechtigungen lines:write, packages:read. Legen Sie im Panel einen Key mit der Vorlage „WHMCS / Provisioning“ an (Konto › API-Keys).', $r['error']);
+    }
+
+    /** With the addon's table, every module function leaves its activity. */
+    public function testActivity(): void
+    {
+        (new Migrations(Capsule::schema()))->install();
+        $_SESSION['adminid'] = 1;
+        $this->panel->on('POST /lines', 201, line(42))
+            ->fail('POST /lines/42/renew', 'insufficient_credits', 'Not enough credits.', 402);
+        $p = $this->params(['serverid' => 3]);
+        $this->assertSame('success', iptvos_CreateAccount($p));
+        $this->assertSame('Not enough credits. [insufficient_credits]', iptvos_Renew($p));
+        $rows = Capsule::$tables[Activity::TABLE];
+        $this->assertCount(2, $rows);
+        $this->assertSame(['create', 501, 3, 1, 'success', ''], [$rows[0]['action'], $rows[0]['service_id'], $rows[0]['server_id'], $rows[0]['admin_id'], $rows[0]['result'], $rows[0]['error_code']]);
+        $this->assertStringStartsWith('whmcs:501:create:', (string) $rows[0]['idempotency_key']);
+        $this->assertSame(['renew', 'error', 'insufficient_credits'], [$rows[1]['action'], $rows[1]['result'], $rows[1]['error_code']]);
+        $this->assertStringStartsWith('whmcs:501:renew:', (string) $rows[1]['idempotency_key']);
+    }
+
+    public function testWithoutTheAddonNothingIsRecorded(): void
+    {
+        $this->panel->on('POST /lines/42/suspend', 200, line(42, ['status' => 'suspended']));
+        $p = $this->params();
+        $p['model']->serviceProperties->save(['Line ID' => '42']);
+        $this->assertSame('success', iptvos_SuspendAccount($p));
+        $this->assertArrayNotHasKey(Activity::TABLE, Capsule::$tables);
+    }
+
+    public function testEveryLifecycleFunction(): void
+    {
+        $p = $this->params();
+        $p['model']->serviceProperties->save(['Line ID' => '42']);
+        foreach (['suspend', 'unsuspend', 'renew', 'change-package', 'password'] as $a) {
+            $this->panel->on('POST /lines/42/' . $a, 200, line(42));
+        }
+        $this->panel->on('DELETE /lines/42', 200, ['deleted' => true])->on('GET /lines/42', 200, line(42));
+        $p['password'] = 'Pass1234';
+        foreach (['iptvos_UnsuspendAccount', 'iptvos_ChangePackage', 'iptvos_ChangePassword', 'iptvos_SyncFromPanel', 'iptvos_ResetPassword', 'iptvos_TerminateAccount'] as $fn) {
+            $this->assertSame('success', $fn($p), $fn);
+        }
+    }
+
+    public function testClientAreaInTheClientsLanguage(): void
+    {
+        $p = $this->params(['clientsdetails' => ['email' => 'jane@example.com', 'language' => 'turkish']]);
+        $this->panel->on('GET /lines', 200, ['lines' => []]);
+        $r = iptvos_ClientArea($p);
+        $this->assertSame('Hat henüz kurulmadı.', $r['templateVariables']['error']);
+        $this->assertSame('TV erişiminiz', $r['templateVariables']['lang']['title']);
+    }
+
+    public function testLabelsInTheAdminsLanguage(): void
+    {
+        $_SESSION['adminlang'] = 'spanish';
+        $this->assertSame(['Sincronizar desde el panel' => 'SyncFromPanel'], iptvos_AdminCustomButtonArray());
+        $opts = iptvos_ConfigOptions();
+        $this->assertSame('Paquete (mensual)', $opts['package_monthly']['FriendlyName']);
+        $this->assertSame('Caja MAG', $opts['kind']['Options']['mag']);
+        $_SESSION = ['Language' => 'french'];
+        $this->assertSame(['Réinitialiser le mot de passe' => 'ResetPassword'], iptvos_ClientAreaCustomButtonArray());
+    }
+
+    public function testAdminTab(): void
+    {
+        $p = $this->params();
+        $this->assertSame(['Panel line' => 'None yet. &quot;Sync from panel&quot; finds a line whose external_ref is 501.'], iptvos_AdminServicesTabFields($p));
     }
 }

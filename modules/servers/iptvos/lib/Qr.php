@@ -13,8 +13,7 @@ namespace IptvOs\Whmcs;
 
 final class Qr
 {
-    // [ordinal, format bits] per level, as Nayuki
-    private const LOW = [0, 1];
+    // [ordinal, format bits] per level, as Nayuki (LOW = [0, 1] is never used: M or better)
     private const MEDIUM = [1, 0];
     private const QUARTILE = [2, 3];
     private const HIGH = [3, 2];
@@ -32,20 +31,20 @@ final class Qr
         [-1, 1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37, 40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81],
     ];
 
-    /** @var list<list<bool>> */
+    /** @var array<int,array<int,bool>> [y][x] */
     private array $modules = [];
-    /** @var list<list<bool>> */
+    /** @var array<int,array<int,bool>> [y][x] */
     private array $isFunction = [];
     private int $size;
 
     /**
-     * The modules (true = dark) of text's QR code, without a border.
+     * The modules (true = dark) of text's QR code, without a border: [y][x].
      *
-     * @return list<list<bool>>
+     * @return array<int,array<int,bool>>
      */
     public static function matrix(string $text): array
     {
-        $bytes = array_values(unpack('C*', $text) ?: []);
+        $bytes = array_values(array_map(static fn (mixed $b): int => Value::int($b), unpack('C*', $text) ?: []));
         $ecl = self::MEDIUM;
         $version = 1;
         for (;; $version++) {
@@ -81,7 +80,7 @@ final class Qr
             $data[$i >> 3] |= $b << (7 - ($i & 7));
         }
 
-        $qr = new self($version, $ecl, $data);
+        $qr = new self($version, $ecl, array_values($data));
         return $qr->modules;
     }
 
@@ -102,7 +101,10 @@ final class Qr
             . '" shape-rendering="crispEdges" role="img"><rect width="' . $n . '" height="' . $n . '" fill="#fff"/><path fill="#000" d="' . $d . '"/></svg>';
     }
 
-    /** @param list<int> $data */
+    /**
+     * @param array{int,int} $ecl
+     * @param list<int> $data
+     */
     private function __construct(private int $version, private array $ecl, array $data)
     {
         $this->size = $version * 4 + 17;
@@ -294,6 +296,7 @@ final class Qr
                     5 => $x * $y % 2 + $x * $y % 3 === 0,
                     6 => ($x * $y % 2 + $x * $y % 3) % 2 === 0,
                     7 => (($x + $y) % 2 + $x * $y % 3) % 2 === 0,
+                    default => throw new \LogicException('no QR mask ' . $mask),
                 };
                 if (!$this->isFunction[$y][$x] && $invert) {
                     $this->modules[$y][$x] = !$this->modules[$y][$x];
@@ -424,7 +427,7 @@ final class Qr
             }
             $root = self::rsMultiply($root, 0x02);
         }
-        return $result;
+        return array_values($result);
     }
 
     /**
@@ -442,7 +445,7 @@ final class Qr
                 $result[$i] ^= self::rsMultiply($coef, $factor);
             }
         }
-        return $result;
+        return array_values($result);
     }
 
     private static function rsMultiply(int $x, int $y): int

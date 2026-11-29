@@ -1,0 +1,20 @@
+# PHPStan on both modules: the strictest level, against WHMCS' API in
+# stubs/whmcs.stub, for every PHP the module supports (8.2–8.4).
+#
+#   php phpstan.phar analyse --configuration integrations/whmcs/phpstan.neon
+parameters:
+    level: max
+    phpVersion:
+        min: 80200
+        max: 80499
+    paths:
+        - modules
+    stubFiles:
+        - stubs/whmcs.stub
+    # the stubs declare the classes, so PHPStan knows them without WHMCS
+    scanFiles:
+        - stubs/whmcs.stub
+    checkFunctionNameCase: true
+    checkInternalClassCaseSensitivity: true
+    reportUnmatchedIgnoredErrors: true
+    treatPhpDocTypesAsCertain: false
