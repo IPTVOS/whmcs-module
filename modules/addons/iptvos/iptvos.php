@@ -22,7 +22,11 @@ use IptvOs\Whmcs\Activity;
 use IptvOs\Whmcs\Lang;
 use IptvOs\Whmcs\Migrations;
 use IptvOs\Whmcs\Module;
+use IptvOs\Whmcs\PanelServer;
 use IptvOs\Whmcs\Requirements;
+use IptvOs\Whmcs\UpdatePage;
+use IptvOs\Whmcs\Updater;
+use IptvOs\Whmcs\Updates;
 use IptvOs\Whmcs\Value;
 use IptvOs\Whmcs\Whmcs;
 
@@ -55,8 +59,9 @@ function iptvos_config(): array
         'description' => $l->t('addon.description'),
         'version' => Module::VERSION,
         'author' => 'IPTV OS',
-        // the client area's look (ClientContext reads them); the texts come
-        // from the shared lang/ (Lang), not WHMCS' addon language files
+        // the client area's look (ClientContext reads them) and the update
+        // e-mail (hooks.php); the texts come from the shared lang/ (Lang),
+        // not WHMCS' addon language files
         'fields' => [
             'client_accent' => [
                 'FriendlyName' => $l->t('addon.field_accent'),
@@ -70,6 +75,12 @@ function iptvos_config(): array
                 'Type' => 'yesno',
                 'Default' => '',
                 'Description' => $l->t('addon.field_powered_desc'),
+            ],
+            'update_email' => [
+                'FriendlyName' => $l->t('addon.update_email'),
+                'Type' => 'yesno',
+                'Default' => '',
+                'Description' => $l->t('addon.update_email_desc'),
             ],
         ],
     ];
@@ -122,7 +133,8 @@ function iptvos_upgrade(array $vars): void
 }
 
 /**
- * The addon's page (Addons › IPTV OS Manager): what it runs on.
+ * The addon's page (Addons › IPTV OS Manager): the update notice (and the
+ * update's steps, ?update=…), then what it runs on.
  *
  * @param array<string,mixed> $vars
  */
@@ -132,11 +144,20 @@ function iptvos_output(array $vars): void
         echo '<div class="alert alert-danger">' . htmlspecialchars(iptvos_addon_nolib(), ENT_QUOTES, 'UTF-8') . '</div>';
         return;
     }
-    echo iptvos_addon_status(Lang::forAdmin());
+    $l = Lang::forAdmin();
+    $link = Value::str($vars['modulelink'] ?? null);
+    $updates = new UpdatePage($l, new Updates(), Updater::forWhmcs(), PanelServer::all(), $link !== '' ? $link : UpdatePage::ADDON_LINK, Whmcs::adminId());
+    echo $updates->handle(Value::str($_SERVER['REQUEST_METHOD'] ?? null, 'GET'), Value::map($_REQUEST));
+    echo iptvos_addon_status($l, $updates->backupRow());
 }
 
-/** The status table: the module's version, WHMCS, PHP and the activity table. */
-function iptvos_addon_status(Lang $l): string
+/**
+ * The status table: the module's version, WHMCS, PHP, the activity table
+ * and the backup of the last update.
+ *
+ * @param array{string,string}|null $backup label, HTML
+ */
+function iptvos_addon_status(Lang $l, ?array $backup = null): string
 {
     $h = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
     $whmcs = Whmcs::version();
@@ -161,6 +182,9 @@ function iptvos_addon_status(Lang $l): string
     $out .= '<h2>' . $h($l->t('addon.status')) . '</h2><table class="table table-condensed" style="max-width:40rem"><tbody>';
     foreach ($rows as [$k, $v]) {
         $out .= '<tr><th style="width:14rem">' . $h($k) . '</th><td>' . $h($v) . '</td></tr>';
+    }
+    if ($backup !== null) {
+        $out .= '<tr><th>' . $h($backup[0]) . '</th><td>' . $backup[1] . '</td></tr>';
     }
     return $out . '</tbody></table></div>';
 }

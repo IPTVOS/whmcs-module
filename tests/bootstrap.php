@@ -11,6 +11,7 @@ define('WHMCS', true);
 require __DIR__ . '/../modules/servers/iptvos/lib/autoload.php';
 require __DIR__ . '/WhmcsFakes.php';
 require __DIR__ . '/Fakes.php';
+require __DIR__ . '/UpdateFixtures.php';
 require __DIR__ . '/../modules/servers/iptvos/iptvos.php';
 require __DIR__ . '/../modules/addons/iptvos/iptvos.php';
 
@@ -32,3 +33,27 @@ function localAPI(string $command, array $values, ?string $admin = null): array
     $GLOBALS['iptvos_test_localapi'][] = [$command, $values];
     return $GLOBALS['iptvos_test_localapi_answer'];
 }
+
+/** @var array<string,list<callable>> hook point → its functions (the addon's hooks.php) */
+$GLOBALS['iptvos_test_hooks'] = [];
+/** @var list<string> */
+$GLOBALS['iptvos_test_activity'] = [];
+/** what generate_token('plain') answers ("" = as outside a session) */
+$GLOBALS['iptvos_test_token'] = 'tok3n';
+
+function add_hook(string $point, int $priority, callable $fn): void
+{
+    $GLOBALS['iptvos_test_hooks'][$point][] = $fn;
+}
+
+function generate_token(string $type = 'form'): string
+{
+    return $GLOBALS['iptvos_test_token'];
+}
+
+function logActivity(string $message, int $userId = 0): void
+{
+    $GLOBALS['iptvos_test_activity'][] = $message;
+}
+
+require __DIR__ . '/../modules/addons/iptvos/hooks.php';

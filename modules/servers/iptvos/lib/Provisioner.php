@@ -15,6 +15,13 @@ final class Provisioner
     /** @var callable():int */
     private $clock;
     private Lang $lang;
+    /**
+     * The panel's last ping answer (Test Connection, the service tab), [] before
+     * one: its whmcs_module is the update notice's (Updates).
+     *
+     * @var array<string,mixed>
+     */
+    public array $lastPing = [];
 
     /** @param callable():int|null $clock unix time, the Idempotency-Key without an invoice */
     public function __construct(
@@ -44,13 +51,13 @@ final class Provisioner
     public function testConnection(): array
     {
         try {
-            $p = $this->client->ping();
+            $p = $this->lastPing = $this->client->ping();
         } catch (ApiError $e) {
             return ['success' => false, 'error' => $e->forWhmcs()];
         }
         $api = Value::int($p['api_version'] ?? null);
-        if ($api < Module::API_VERSION) {
-            return ['success' => false, 'error' => $this->lang->t('test.api_old', ['api' => $api, 'need' => Module::API_VERSION])];
+        if ($api < Module::MIN_API_VERSION) {
+            return ['success' => false, 'error' => $this->lang->t('test.api_old', ['api' => $api, 'need' => Module::MIN_API_VERSION])];
         }
         $scopes = Value::strings($p['scopes'] ?? null);
         $missing = array_values(array_diff(['lines:read', 'lines:write', 'packages:read'], $scopes));
@@ -370,10 +377,13 @@ final class Provisioner
             $f[$l->t('admin.mac')] = $h(implode(', ', $macs));
         }
         try {
-            $api = Value::int($this->client->ping()['api_version'] ?? null);
-            $f[$l->t('admin.api')] = 'v' . $api . ($api > Module::API_VERSION
-                ? ' <span style="color:#c60">' . $h($l->t('admin.api_newer', ['known' => Module::API_VERSION])) . '</span>'
-                : '');
+            $this->lastPing = $this->client->ping();
+            $api = Value::int($this->lastPing['api_version'] ?? null);
+            $f[$l->t('admin.api')] = 'v' . $api . match (true) {
+                $api < Module::MIN_API_VERSION => ' <span style="color:#c00">' . $h($l->t('test.api_old', ['api' => $api, 'need' => Module::MIN_API_VERSION])) . '</span>',
+                $api > Module::API_VERSION => ' <span style="color:#c60">' . $h($l->t('admin.api_newer', ['known' => Module::API_VERSION])) . '</span>',
+                default => '',
+            };
         } catch (ApiError) {
             // the line answered: the tab shows it without the version
         }

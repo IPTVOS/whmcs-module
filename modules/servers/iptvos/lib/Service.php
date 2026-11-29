@@ -11,6 +11,11 @@ final class Module
     public const VERSION = '1.0.0';
     /** The newest api_version of the panel this module was made for. */
     public const API_VERSION = 1;
+    /**
+     * The lowest api_version of a panel this module works with: below it,
+     * "update your panel first" (the panel reads it for ping's whmcs_module).
+     */
+    public const MIN_API_VERSION = 1;
     /** null = cURL; the tests put a fake here. */
     public static ?Transport $transport = null;
 }

@@ -28,6 +28,19 @@ The first public version. Runs on WHMCS 9.0 and 9.1, PHP 8.2 to 8.4.
   the Idempotency-Key, duration), whether WHMCS' module log is on or not. The
   addon's activation and upgrades migrate its tables by version;
   deactivating keeps them.
+- **Update notices from the panel:** the module reads the version its panel
+  ships from `/api/v1/ping` (at most every 12 hours per server, cached) and
+  shows *"IPTV OS module 1.1.0 is available (you have 1.0.0) – What's new"*
+  on the addon's page, the new dashboard widget, the service tab and a failed
+  Test Connection; optionally one e-mail to the admins per new version. It
+  never contacts iptv-os.com. A panel whose API is older than the module
+  needs gets *"Update your panel first"*.
+- **One-click update with Roll back:** Full Administrators update from the
+  addon's page. The zip comes from the panel and is taken only with the
+  release key's Ed25519 signature and a matching SHA-256; both module
+  folders are backed up, swapped, the addon's tables migrated, and **Roll
+  back** puts the old folders back. Where PHP cannot write the folders or
+  check the signature, the page gives the steps by hand.
 - **Client area:** a summary card with the line's state, package, expiry
   (days left and a term bar) and connections, Renew, Upgrade or Pay invoice
   with WHMCS' own pages; device tabs Smart TV / IPTV apps, M3U, Android & iOS

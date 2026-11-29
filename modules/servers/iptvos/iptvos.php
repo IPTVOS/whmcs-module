@@ -22,15 +22,15 @@ use IptvOs\Whmcs\ApiError;
 use IptvOs\Whmcs\Client;
 use IptvOs\Whmcs\ClientContext;
 use IptvOs\Whmcs\ClientView;
-use IptvOs\Whmcs\CurlTransport;
 use IptvOs\Whmcs\DbActivityLog;
 use IptvOs\Whmcs\Lang;
-use IptvOs\Whmcs\Module;
 use IptvOs\Whmcs\ModuleCall;
 use IptvOs\Whmcs\Provisioner;
 use IptvOs\Whmcs\Requirements;
 use IptvOs\Whmcs\Service;
 use IptvOs\Whmcs\Settings;
+use IptvOs\Whmcs\UpdatePage;
+use IptvOs\Whmcs\Updates;
 use IptvOs\Whmcs\Value;
 use IptvOs\Whmcs\Whmcs;
 use IptvOs\Whmcs\WhmcsStore;
@@ -132,7 +132,17 @@ function iptvos_TestConnection(array $params): array
     if ($problem !== null) {
         return ['success' => false, 'error' => $problem];
     }
-    return iptvos_provisioner($params, $l)->testConnection();
+    $p = iptvos_provisioner($params, $l);
+    $r = $p->testConnection();
+    $serverId = Value::int($params['serverid'] ?? null);
+    $updates = new Updates();
+    $updates->record($serverId, $p->lastPing);
+    $note = UpdatePage::note($l, $updates, $serverId);
+    if (!$r['success'] && $note !== '') {
+        // WHMCS shows only its own text on success; on failure the note goes with the error
+        $r['error'] .= ' – ' . html_entity_decode(strip_tags($note), ENT_QUOTES, 'UTF-8');
+    }
+    return $r;
 }
 
 /** @param array<string,mixed> $params */
@@ -207,7 +217,17 @@ function iptvos_ResetPassword(array $params): string
  */
 function iptvos_AdminServicesTabFields(array $params): array
 {
-    return iptvos_provisioner($params, Lang::forAdmin())->adminFields(iptvos_service($params));
+    $l = Lang::forAdmin();
+    $p = iptvos_provisioner($params, $l);
+    $fields = $p->adminFields(iptvos_service($params));
+    $serverId = Value::int($params['serverid'] ?? null);
+    $updates = new Updates();
+    $updates->record($serverId, $p->lastPing);
+    $note = UpdatePage::note($l, $updates, $serverId);
+    if ($note !== '') {
+        $fields[$l->t('update.field')] = $note;
+    }
+    return $fields;
 }
 
 /**
@@ -248,8 +268,7 @@ function iptvos_call(array $params, string $action, callable $fn, ?Lang $lang = 
  */
 function iptvos_key(array $params): string
 {
-    $key = trim(Value::str($params['serveraccesshash'] ?? null));
-    return $key !== '' ? $key : trim(Value::str($params['serverpassword'] ?? null));
+    return Client::serverKey($params);
 }
 
 /**
@@ -259,24 +278,7 @@ function iptvos_key(array $params): string
  */
 function iptvos_provisioner(array $params, Lang $lang): Provisioner
 {
-    $key = iptvos_key($params);
-    $secure = $params['serversecure'] ?? true;
-    $secure = $secure === true || Value::bool($secure);
-    $base = Client::baseUrl(Value::str($params['serverhostname'] ?? null), $secure, Value::str($params['serverport'] ?? null));
-    $log = static function (string $action, string $request, string $response, array $secrets): void {
-        if (function_exists('logModuleCall')) {
-            // the request and answer are masked already; WHMCS masks the rest too
-            $replace = [];
-            foreach ($secrets as $secret) {
-                if (is_string($secret) && strlen($secret) >= 4) {
-                    $replace[] = $secret;
-                }
-            }
-            \logModuleCall('iptvos', $action, $request, $response, '', $replace);
-        }
-    };
-    $client = new Client($base, $key, Module::$transport ?? new CurlTransport(), $log, lang: $lang);
-    return new Provisioner($client, new WhmcsStore($params, $lang), $key, lang: $lang);
+    return new Provisioner(Client::forServer($params, $lang), new WhmcsStore($params, $lang), iptvos_key($params), lang: $lang);
 }
 
 /**

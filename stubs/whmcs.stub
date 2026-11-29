@@ -19,6 +19,13 @@ namespace {
      * @param list<string> $replaceVars
      */
     function logModuleCall(string $module, string $action, $requestString, $responseData, $processedData = '', array $replaceVars = []): void {}
+
+    function logActivity(string $message, int $userId = 0): void {}
+
+    /** "plain": the token itself; "form": a hidden input; "link": "&token=…" */
+    function generate_token(string $type = 'form'): string {}
+
+    function add_hook(string $hookPoint, int $priority, callable $function): void {}
 }
 
 namespace WHMCS {
@@ -42,6 +49,42 @@ namespace WHMCS\Config {
     {
         /** @return string|null */
         public static function getValue(string $setting) {}
+
+        public static function setValue(string $setting, string $value): mixed {}
+    }
+}
+
+namespace WHMCS\Module {
+    abstract class AbstractWidget
+    {
+        /** @var string */
+        protected $title = '';
+        /** @var string */
+        protected $description = '';
+        /** @var int */
+        protected $weight = 100;
+        /** @var int */
+        protected $columns = 1;
+        /** @var bool */
+        protected $cache = false;
+
+        /** @return mixed */
+        abstract public function getData();
+
+        /**
+         * @param mixed $data
+         * @return string
+         */
+        abstract public function generateOutput($data);
+    }
+}
+
+namespace Illuminate\Support {
+    /** @implements \IteratorAggregate<int,\stdClass> */
+    class Collection implements \IteratorAggregate
+    {
+        /** @return \ArrayIterator<int,\stdClass> */
+        public function getIterator(): \ArrayIterator {}
     }
 }
 
@@ -66,6 +109,9 @@ namespace Illuminate\Database\Query {
         public function value(string $column): mixed {}
 
         public function count(string $columns = '*'): int {}
+
+        /** @param list<string>|string $columns */
+        public function get($columns = ['*']): \Illuminate\Support\Collection {}
 
         /** @param array<string,mixed> $values */
         public function insert(array $values): bool {}

@@ -31,9 +31,10 @@ final class AddonTest extends TestCase
         $c = iptvos_config();
         $this->assertSame('IPTV OS Manager', $c['name']);
         $this->assertSame(Module::VERSION, $c['version'], 'one version for both modules');
-        $this->assertSame(['client_accent', 'client_powered'], array_keys($c['fields']), 'the client area\'s look');
+        $this->assertSame(['client_accent', 'client_powered', 'update_email'], array_keys($c['fields']), 'the client area\'s look, the update e-mail');
         $this->assertSame('yesno', $c['fields']['client_powered']['Type']);
         $this->assertSame('', $c['fields']['client_powered']['Default'], '"Powered by IPTV OS" is off by default');
+        $this->assertSame('yesno', $c['fields']['update_email']['Type']);
     }
 
     public function testActivateMakesTheTables(): void
@@ -93,6 +94,58 @@ final class AddonTest extends TestCase
         $html = iptvos_addon_status(\IptvOs\Whmcs\Lang::get('de'));
         $this->assertStringContainsString('alert-danger', $html);
         $this->assertStringContainsString('fehlt: Addon deaktivieren und wieder aktivieren', $html);
+    }
+
+    public function testOutputWithAnUpdate(): void
+    {
+        iptvos_activate();
+        Capsule::$tables['tblservers'] = [['id' => 3, 'name' => 'Main', 'type' => 'iptvos', 'disabled' => 0, 'hostname' => 'panel.example.com', 'secure' => 'on', 'port' => '', 'accesshash' => 'ipk_k', 'password' => '']];
+        $panel = (new FakePanel())->on('GET /ping', 200, ['api_version' => 1, 'whmcs_module' => UpdatesTest::module('9.0.0')]);
+        Module::$transport = $panel;
+        try {
+            ob_start();
+            iptvos_output(['modulelink' => 'addonmodules.php?module=iptvos']);
+            $html = (string) ob_get_clean();
+        } finally {
+            Module::$transport = null;
+            \WHMCS\Config\Setting::$values = [];
+        }
+        $this->assertStringContainsString('IPTV OS module 9.0.0 is available (you have ' . Module::VERSION . ').', $html);
+        $this->assertStringContainsString('Update by hand', $html, 'no admin logged in: by hand');
+        $this->assertStringContainsString('<td>' . Module::VERSION . '</td>', $html, 'and the status below');
+    }
+
+    public function testHooks(): void
+    {
+        $hooks = $GLOBALS['iptvos_test_hooks'];
+        $this->assertCount(1, $hooks['AdminHomeWidgets'] ?? []);
+        $this->assertCount(1, $hooks['DailyCronJob'] ?? []);
+        $widget = $hooks['AdminHomeWidgets'][0]();
+        $this->assertInstanceOf(\WHMCS\Module\AbstractWidget::class, $widget);
+        $this->assertSame('IPTV OS', $widget->title());
+        $html = $widget->generateOutput($widget->getData());
+        $this->assertStringContainsString('Not checked yet', $html, 'no server in WHMCS');
+
+        // the daily cron: asks the panel, and e-mails once when the addon's setting is on
+        Capsule::$tables['tblservers'] = [['id' => 3, 'name' => 'Main', 'type' => 'iptvos', 'disabled' => 0, 'hostname' => 'panel.example.com', 'secure' => 'on', 'port' => '', 'accesshash' => 'ipk_k', 'password' => '']];
+        Capsule::$tables['tbladdonmodules'] = [['module' => 'iptvos', 'setting' => 'update_email', 'value' => '']];
+        Module::$transport = (new FakePanel())->on('GET /ping', 200, ['api_version' => 1, 'whmcs_module' => UpdatesTest::module('9.0.0')]);
+        $GLOBALS['iptvos_test_localapi'] = [];
+        $GLOBALS['iptvos_test_localapi_answer'] = ['result' => 'success'];
+        try {
+            $hooks['DailyCronJob'][0]();
+            $this->assertSame([], $GLOBALS['iptvos_test_localapi'], 'the setting is off');
+            Capsule::$tables['tbladdonmodules'][0]['value'] = 'on';
+            $hooks['DailyCronJob'][0]();
+            $hooks['DailyCronJob'][0]();
+            $this->assertSame(['SendAdminEmail'], array_column($GLOBALS['iptvos_test_localapi'], 0), 'one e-mail per version');
+            $this->assertStringContainsString('9.0.0 is available', $widget->generateOutput($widget->getData()));
+            Capsule::$fail = new \RuntimeException('down');
+            $hooks['DailyCronJob'][0](); // a failing database does not stop the cron
+        } finally {
+            Module::$transport = null;
+            \WHMCS\Config\Setting::$values = [];
+        }
     }
 
     /**

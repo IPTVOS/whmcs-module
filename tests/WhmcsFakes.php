@@ -90,6 +90,39 @@ namespace WHMCS\Config {
         {
             return self::$values[$name] ?? null;
         }
+
+        public static function setValue(string $name, string $value): void
+        {
+            self::$values[$name] = $value;
+        }
+    }
+}
+
+namespace WHMCS\Module {
+
+    abstract class AbstractWidget
+    {
+        /** @var string */
+        protected $title = '';
+        /** @var string */
+        protected $description = '';
+        /** @var int */
+        protected $weight = 100;
+        /** @var int */
+        protected $columns = 1;
+        /** @var bool */
+        protected $cache = false;
+
+        /** @return mixed */
+        abstract public function getData();
+
+        /** @param mixed $data */
+        abstract public function generateOutput($data);
+
+        public function title(): string
+        {
+            return $this->title;
+        }
     }
 }
 
@@ -190,7 +223,7 @@ namespace IptvOs\Whmcs\Tests {
 
     use WHMCS\Database\Capsule;
 
-    /** Capsule::table(): where (equality), join (on equal columns), max, value, count, insert. */
+    /** Capsule::table(): where (equality), join (on equal columns), max, value, count, get, insert. */
     final class FakeQuery
     {
         /** @var list<array<string,mixed>> rows with "table.column" keys */
@@ -260,6 +293,22 @@ namespace IptvOs\Whmcs\Tests {
         public function count(): int
         {
             return count($this->rows);
+        }
+
+        /** @return list<object> the rows without the table's prefix, as Illuminate's stdClass rows */
+        public function get(): array
+        {
+            $out = [];
+            foreach ($this->rows as $r) {
+                $row = [];
+                foreach ($r as $k => $v) {
+                    if (str_starts_with($k, $this->table . '.')) {
+                        $row[substr($k, strlen($this->table) + 1)] = $v;
+                    }
+                }
+                $out[] = (object) $row;
+            }
+            return $out;
         }
 
         /** @param array<string,mixed> $row */

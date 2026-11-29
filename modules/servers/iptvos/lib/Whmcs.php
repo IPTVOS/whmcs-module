@@ -125,4 +125,52 @@ final class Whmcs
     {
         return isset($_SESSION) ? Value::int(Value::map($_SESSION)['adminid'] ?? null) : 0;
     }
+
+    /** Saves a setting of WHMCS (tblconfiguration); false when it cannot. */
+    public static function saveSetting(string $name, string $value): bool
+    {
+        try {
+            if (class_exists(\WHMCS\Config\Setting::class)) {
+                \WHMCS\Config\Setting::setValue($name, $value);
+                return true;
+            }
+        } catch (\Throwable) {
+            // no database: the notice is asked again next time
+        }
+        return false;
+    }
+
+    /** Whether the admin has WHMCS' built-in Full Administrator role (role 1). */
+    public static function isFullAdmin(int $adminId): bool
+    {
+        if ($adminId <= 0 || !class_exists(\WHMCS\Database\Capsule::class)) {
+            return false;
+        }
+        try {
+            return Value::int(\WHMCS\Database\Capsule::table('tbladmins')->where('id', $adminId)->value('roleid')) === 1;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /** The admin session's CSRF token (WHMCS' generate_token), "" outside WHMCS. */
+    public static function token(): string
+    {
+        return function_exists('generate_token') ? Value::str(\generate_token('plain')) : '';
+    }
+
+    /** Whether a form sent the session's token. */
+    public static function tokenOk(mixed $sent): bool
+    {
+        $token = self::token();
+        return $token !== '' && is_string($sent) && hash_equals($token, $sent);
+    }
+
+    /** An entry in WHMCS' activity log (Utilities › Logs › Activity Log). */
+    public static function logActivity(string $message): void
+    {
+        if (function_exists('logActivity')) {
+            \logActivity($message);
+        }
+    }
 }

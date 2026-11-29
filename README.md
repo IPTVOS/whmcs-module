@@ -153,7 +153,8 @@ keys of the language files). The panel's values stay there too: `status`,
 
 The service's tab shows the panel line (id, username, type), its live status,
 expiry, package and connections, the panel's API version (with a note when the
-panel is newer than the module knows) and **Open in panel**.
+panel is newer than the module knows, or too old for it) and **Open in panel**,
+and a newer module version when the panel offers one (see *Updates*).
 
 ## Languages
 
@@ -178,10 +179,42 @@ are masked as in the module log. A failed write never fails the call.
 
 ## Updates
 
-Unpack the newer zip over both module folders. WHMCS then runs the addon's
-upgrade once, which migrates its tables to the new version
-(`lib/Migrations.php`, one step per version; a step checks what is there
-first, so it can run twice). Deactivating the addon keeps its tables.
+The module learns about new versions from **the panel it is connected to**,
+never from iptv-os.com: each panel's `/api/v1/ping` tells the module version
+it ships (`whmcs_module`), so a module is never newer than its panel's API.
+Test Connection and the service tab record what the panel says; the addon's
+page and the dashboard widget ask each IPTV OS server at most every 12 hours
+and keep the answer in WHMCS' settings.
+
+- **Where it shows:** a banner on **Addons › IPTV OS Manager** with *What's
+  new*, the **IPTV OS** widget on the admin dashboard, a *Module update* row
+  on the service tab, and the error of a failed Test Connection (on success
+  WHMCS shows only its own text). With **E-mail about new versions** on (the
+  addon's **Configure**), WHMCS' daily cron e-mails the admins once per new
+  version.
+- **Update your panel first:** when the panel's API is older than the
+  module needs, Test Connection fails and the service tab says so; a new
+  version that needs a newer panel is shown but not installed.
+- **One-click update** (Full Administrators only): the addon downloads the zip
+  from the panel's own address with the server's key, and takes it only when
+  the IPTV OS release key's Ed25519 signature of its checksum line verifies
+  (`lib/ReleaseKey.php`) and the zip has that SHA-256, which must also be
+  ping's. It unpacks only files inside the two module folders, keeps the old
+  folders as the backup (`modules/servers/.iptvos-backup`,
+  `modules/addons/.iptvos-backup`; only the newest is kept), swaps in the new
+  ones, then migrates the addon's tables and shows the result with **Roll
+  back**. A step that fails puts back what it renamed. Roll back puts back
+  both folders; the tables stay, and the older version works with them.
+  It needs PHP's sodium extension (or PHP 8.4's OpenSSL), zlib, and PHP
+  write access to `modules/servers`, `modules/addons` and both module folders.
+- **By hand:** without one of those the banner lists the reason and the
+  steps: download the zip in the panel (**Account › API keys › WHMCS
+  module**), compare its SHA-256, back up both folders, unpack the zip over
+  them. WHMCS then runs the addon's upgrade once, which migrates its tables
+  (`lib/Migrations.php`, one step per version; a step checks what is there
+  first, so it can run twice).
+
+Deactivating the addon keeps its tables.
 
 ## Not in the module
 
