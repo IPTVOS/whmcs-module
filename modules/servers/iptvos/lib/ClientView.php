@@ -216,6 +216,15 @@ final class ClientView
     }
 
     /**
+     * An http(s) URL that is safe between double quotes in a shell command
+     * (no quote, backslash, $, backtick, space or control character); "" otherwise.
+     */
+    public static function shellUrl(string $url): string
+    {
+        return preg_match('#^https?://[A-Za-z0-9.-]+(:\d+)?(/[^\x00-\x20\x7f"\'$`\\\\]*)?$#', $url) === 1 ? $url : '';
+    }
+
+    /**
      * The device tabs: line products get Smart TV, M3U, Android & iOS and
      * Enigma2; a MAG box one MAG tab. A tab without a value is left out.
      *
@@ -252,7 +261,8 @@ final class ClientView
                 'steps' => [], 'qr' => $qr, 'qr_text' => $l->t('client.qr_m3u')];
             $tabs[] = ['key' => 'mobile', 'icon' => self::icon('phone'), 'label' => $l->t('client.tab_mobile'), 'lead' => $l->t('client.mobile_lead'),
                 'fields' => $xtream ? $login('m') : [], 'login' => $xtream, 'steps' => [], 'qr' => $qr, 'qr_text' => $l->t('client.qr_mobile')];
-            $script = $v('enigma2_script');
+            // a shell command the client pastes into the box: only a plain http(s) URL goes in it
+            $script = self::shellUrl($v('enigma2_script'));
             $tabs[] = ['key' => 'e2', 'icon' => self::icon('box'), 'label' => $l->t('client.tab_e2'), 'lead' => $l->t('client.e2_lead'),
                 'fields' => $only([
                     $field('e2s', $l->t('client.e2_command'), $script !== '' ? 'wget -qO- "' . $script . '" | sh' : ''),

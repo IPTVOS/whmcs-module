@@ -103,6 +103,13 @@ final class ClientViewTest extends TestCase
         $this->assertSame(['iptvos501-msrv', 'iptvos501-musr', 'iptvos501-mpwd'], array_column($mobile['fields'], 'id'), 'own ids per tab');
         $this->assertNotSame('', $mobile['qr']);
         $this->assertSame('wget -qO- "' . $this->raw()['enigma2_script'] . '" | sh', $e2['fields'][0]['value'], 'as the panel shows it');
+        // a value that would break out of the quotes is no command at all
+        foreach (['http://tv.example.net/x"; rm -rf / #', 'http://tv.example.net/$(id)', 'http://tv.example.net/`id`', "http://tv.example.net/a\nb", 'http://tv.example.net/a b', 'http://tv.example.net/a\\"', "http://tv.example.net/a'b", 'ftp://tv.example.net/x', 'javascript:alert(1)', 'http://"evil"/'] as $bad) {
+            $this->assertSame('', ClientView::shellUrl($bad), $bad);
+            $bt = array_values(array_filter($this->view(['enigma2_script' => $bad])['tabs'], static fn (array $t): bool => $t['key'] === 'e2'))[0] ?? [];
+            $this->assertSame(['iptvos501-e2u'], array_column($bt['fields'] ?? [], 'id'), $bad . ': only the link');
+        }
+        $this->assertSame('https://tv.example.net:8443/get.php?u=a%20b&p=x!*(1)', ClientView::shellUrl('https://tv.example.net:8443/get.php?u=a%20b&p=x!*(1)'));
         $this->assertSame('Playlist link (for plugins)', $e2['fields'][1]['label']);
     }
 
