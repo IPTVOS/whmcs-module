@@ -46,13 +46,17 @@ final class Lang
     }
 
     /**
-     * The client's language: the client's own, else the one the visitor
-     * chose, else WHMCS' default.
+     * The client's language: the one IPTV OS Manager's settings fix, else
+     * the client's own, else the one the visitor chose, else WHMCS' default.
      *
      * @param array<string,mixed> $params
      */
     public static function forClient(array $params = []): self
     {
+        $fixed = ManagerSettings::load()->get('client_language'); // IPTV OS Manager › Settings
+        if ($fixed !== '') {
+            return self::get($fixed);
+        }
         $client = Value::map($params['clientsdetails'] ?? null);
         $session = isset($_SESSION) ? Value::map($_SESSION) : [];
         foreach ([$client['language'] ?? null, $session['Language'] ?? null] as $l) {
@@ -112,12 +116,15 @@ final class Lang
     public static function file(string $code): array
     {
         if (!isset(self::$files[$code])) {
-            $path = dirname(__DIR__) . '/lang/' . $code . '.php';
-            $raw = in_array($code, self::CODES, true) && is_file($path) ? require $path : [];
             $strings = [];
-            foreach (Value::map($raw) as $k => $v) {
-                if (is_string($v)) {
-                    $strings[$k] = $v;
+            // the modules' texts, then IPTV OS Manager's pages (lang/manager/)
+            foreach (['/lang/', '/lang/manager/'] as $dir) {
+                $path = dirname(__DIR__) . $dir . $code . '.php';
+                $raw = in_array($code, self::CODES, true) && is_file($path) ? require $path : [];
+                foreach (Value::map($raw) as $k => $v) {
+                    if (is_string($v)) {
+                        $strings[$k] = $v;
+                    }
                 }
             }
             self::$files[$code] = $strings;
