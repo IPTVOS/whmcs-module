@@ -61,6 +61,65 @@ final class Whmcs
         }
     }
 
+    /** The newest unpaid invoice of a service, 0 for none. */
+    public static function unpaidInvoiceId(int $serviceId): int
+    {
+        if ($serviceId <= 0 || !class_exists(\WHMCS\Database\Capsule::class)) {
+            return 0;
+        }
+        try {
+            return Value::int(\WHMCS\Database\Capsule::table('tblinvoiceitems')
+                ->join('tblinvoices', 'tblinvoices.id', '=', 'tblinvoiceitems.invoiceid')
+                ->where('tblinvoiceitems.relid', $serviceId)
+                ->where('tblinvoiceitems.type', 'Hosting')
+                ->where('tblinvoices.status', 'Unpaid')
+                ->max('tblinvoices.id'));
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    /** Whether a product has products to upgrade to (tblproduct_upgrade_products). */
+    public static function hasUpgrades(int $productId): bool
+    {
+        if ($productId <= 0 || !class_exists(\WHMCS\Database\Capsule::class)) {
+            return false;
+        }
+        try {
+            return \WHMCS\Database\Capsule::table('tblproduct_upgrade_products')->where('product_id', $productId)->count() > 0;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /** A setting of the addon IPTV OS Manager (tbladdonmodules), "" when unset or not active. */
+    public static function addonSetting(string $name): string
+    {
+        if (!class_exists(\WHMCS\Database\Capsule::class)) {
+            return '';
+        }
+        try {
+            return Value::str(\WHMCS\Database\Capsule::table('tbladdonmodules')
+                ->where('module', 'iptvos')->where('setting', $name)->value('value'));
+        } catch (\Throwable) {
+            return '';
+        }
+    }
+
+    /**
+     * WHMCS' path on its host without the trailing slash ("" at the root,
+     * "/billing" in a folder), from the System URL; null when it is not set.
+     */
+    public static function webRoot(): ?string
+    {
+        $url = self::setting('SystemURL');
+        if ($url === '') {
+            return null;
+        }
+        $path = parse_url($url, PHP_URL_PATH);
+        return rtrim(is_string($path) ? $path : '', '/');
+    }
+
     /** The logged-in WHMCS admin, 0 for none (the client area, the cron). */
     public static function adminId(): int
     {

@@ -20,6 +20,8 @@ require_once __DIR__ . '/lib/autoload.php';
 
 use IptvOs\Whmcs\ApiError;
 use IptvOs\Whmcs\Client;
+use IptvOs\Whmcs\ClientContext;
+use IptvOs\Whmcs\ClientView;
 use IptvOs\Whmcs\CurlTransport;
 use IptvOs\Whmcs\DbActivityLog;
 use IptvOs\Whmcs\Lang;
@@ -215,7 +217,8 @@ function iptvos_AdminServicesTabFields(array $params): array
 function iptvos_ClientArea(array $params): array
 {
     $l = Lang::forClient($params);
-    $vars = iptvos_provisioner($params, $l)->clientArea(iptvos_service($params));
+    $raw = iptvos_provisioner($params, $l)->clientArea(iptvos_service($params));
+    $vars = ClientView::build($raw, $l, ClientContext::fromParams($params));
     $vars['serviceid'] = Value::int($params['serviceid'] ?? null);
     $vars['lang'] = $l->section('client.');
     return [

@@ -28,6 +28,12 @@ The first public version. Runs on WHMCS 9.0 and 9.1, PHP 8.2 to 8.4.
   the Idempotency-Key, duration), whether WHMCS' module log is on or not. The
   addon's activation and upgrades migrate its tables by version;
   deactivating keeps them.
-- **Client area:** the line's status, package, expiry and connections, the
-  Xtream login, the M3U, M3U Plus and Enigma2 links or the MAG portal, copy
-  buttons and a QR code made inside WHMCS.
+- **Client area:** a summary card with the line's state, package, expiry
+  (days left and a term bar) and connections, Renew, Upgrade or Pay invoice
+  with WHMCS' own pages; device tabs Smart TV / IPTV apps, M3U, Android & iOS
+  and Enigma2, or MAG, with copy buttons, Show / Hide and a QR code made inside
+  WHMCS; a notice instead of the access data while the line is suspended or
+  expired. No Bootstrap class, so it looks the same on Twenty-One, Six and
+  Nexus, light or dark, on a phone too; one small script, no outside request.
+  No IPTV OS name by default: the addon's settings **Client area accent
+  colour** and **Powered by IPTV OS** (off).

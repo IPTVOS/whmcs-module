@@ -31,7 +31,9 @@ final class AddonTest extends TestCase
         $c = iptvos_config();
         $this->assertSame('IPTV OS Manager', $c['name']);
         $this->assertSame(Module::VERSION, $c['version'], 'one version for both modules');
-        $this->assertSame([], $c['fields']);
+        $this->assertSame(['client_accent', 'client_powered'], array_keys($c['fields']), 'the client area\'s look');
+        $this->assertSame('yesno', $c['fields']['client_powered']['Type']);
+        $this->assertSame('', $c['fields']['client_powered']['Default'], '"Powered by IPTV OS" is off by default');
     }
 
     public function testActivateMakesTheTables(): void

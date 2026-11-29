@@ -55,7 +55,23 @@ function iptvos_config(): array
         'description' => $l->t('addon.description'),
         'version' => Module::VERSION,
         'author' => 'IPTV OS',
-        'fields' => [], // its texts come from the shared lang/ (Lang), not WHMCS' addon language files
+        // the client area's look (ClientContext reads them); the texts come
+        // from the shared lang/ (Lang), not WHMCS' addon language files
+        'fields' => [
+            'client_accent' => [
+                'FriendlyName' => $l->t('addon.field_accent'),
+                'Type' => 'text',
+                'Size' => '10',
+                'Default' => '',
+                'Description' => $l->t('addon.field_accent_desc'),
+            ],
+            'client_powered' => [
+                'FriendlyName' => $l->t('addon.field_powered'),
+                'Type' => 'yesno',
+                'Default' => '',
+                'Description' => $l->t('addon.field_powered_desc'),
+            ],
+        ],
     ];
 }
 

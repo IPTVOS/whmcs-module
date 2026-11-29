@@ -14,6 +14,7 @@ require_once __DIR__ . '/Service.php';
 require_once __DIR__ . '/Client.php';
 require_once __DIR__ . '/Qr.php';
 require_once __DIR__ . '/Provisioner.php';
+require_once __DIR__ . '/ClientView.php';
 require_once __DIR__ . '/WhmcsStore.php';
 require_once __DIR__ . '/Activity.php';
 require_once __DIR__ . '/Migrations.php';
