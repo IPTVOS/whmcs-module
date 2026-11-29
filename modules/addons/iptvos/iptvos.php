@@ -24,6 +24,8 @@ use IptvOs\Whmcs\Migrations;
 use IptvOs\Whmcs\Module;
 use IptvOs\Whmcs\PanelServer;
 use IptvOs\Whmcs\Requirements;
+use IptvOs\Whmcs\SetupPage;
+use IptvOs\Whmcs\SetupWizard;
 use IptvOs\Whmcs\UpdatePage;
 use IptvOs\Whmcs\Updater;
 use IptvOs\Whmcs\Updates;
@@ -102,7 +104,8 @@ function iptvos_activate(): array
     } catch (\Throwable $e) {
         return ['status' => 'error', 'description' => $l->t('addon.activate_failed', ['error' => $e->getMessage()])];
     }
-    return ['status' => 'success', 'description' => $l->t('addon.activated')];
+    // WHMCS shows this after Activate; the addon's page then opens the setup
+    return ['status' => 'success', 'description' => $l->t('addon.activated') . ' ' . $l->t('setup.activated_hint')];
 }
 
 /**
@@ -133,8 +136,9 @@ function iptvos_upgrade(array $vars): void
 }
 
 /**
- * The addon's page (Addons › IPTV OS Manager): the update notice (and the
- * update's steps, ?update=…), then what it runs on.
+ * The addon's page (Addons › IPTV OS Manager): the setup wizard (page=setup;
+ * it opens by itself while WHMCS has no IPTV OS server yet), else the update
+ * notice (and the update's steps, ?update=…), then what it runs on.
  *
  * @param array<string,mixed> $vars
  */
@@ -146,9 +150,41 @@ function iptvos_output(array $vars): void
     }
     $l = Lang::forAdmin();
     $link = Value::str($vars['modulelink'] ?? null);
-    $updates = new UpdatePage($l, new Updates(), Updater::forWhmcs(), PanelServer::all(), $link !== '' ? $link : UpdatePage::ADDON_LINK, Whmcs::adminId());
+    $link = $link !== '' ? $link : UpdatePage::ADDON_LINK;
+    $get = Value::map($_GET);
+    $page = Value::str($get['page'] ?? null);
+    if ($page === 'setup' || ($page === '' && SetupWizard::needed())) {
+        $wizard = new SetupWizard($link, Whmcs::adminId(), $l);
+        iptvos_addon_setup_send($wizard->handle($get, Value::map($_POST), Value::str($_SERVER['REQUEST_METHOD'] ?? null, 'GET')));
+        return;
+    }
+    $updates = new UpdatePage($l, new Updates(), Updater::forWhmcs(), PanelServer::all(), $link, Whmcs::adminId());
     echo $updates->handle(Value::str($_SERVER['REQUEST_METHOD'] ?? null, 'GET'), Value::map($_REQUEST));
+    echo '<p><a class="btn btn-primary" href="' . htmlspecialchars($link . '&page=setup', ENT_QUOTES, 'UTF-8') . '"><i class="fas fa-magic"></i> '
+        . htmlspecialchars($l->t('setup.open'), ENT_QUOTES, 'UTF-8') . '</a></p>';
     echo iptvos_addon_status($l, $updates->backupRow());
+}
+
+/**
+ * The wizard's answer: its HTML, or after a POST the redirect to the next
+ * step. WHMCS buffers the addon's output, so nothing was sent yet; where it
+ * was, a link does it.
+ */
+function iptvos_addon_setup_send(SetupPage $page): void
+{
+    if ($page->redirect === '') {
+        echo $page->html;
+        return;
+    }
+    if (headers_sent()) {
+        echo '<p><a href="' . htmlspecialchars($page->redirect, ENT_QUOTES, 'UTF-8') . '">Continue</a></p>';
+        return;
+    }
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    header('Location: ' . $page->redirect, true, 303);
+    exit;
 }
 
 /**

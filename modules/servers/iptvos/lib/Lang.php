@@ -112,12 +112,15 @@ final class Lang
     public static function file(string $code): array
     {
         if (!isset(self::$files[$code])) {
-            $path = dirname(__DIR__) . '/lang/' . $code . '.php';
-            $raw = in_array($code, self::CODES, true) && is_file($path) ? require $path : [];
             $strings = [];
-            foreach (Value::map($raw) as $k => $v) {
-                if (is_string($v)) {
-                    $strings[$k] = $v;
+            // the modules' texts, then the setup wizard's (lang/setup/)
+            foreach (['/lang/', '/lang/setup/'] as $dir) {
+                $path = dirname(__DIR__) . $dir . $code . '.php';
+                $raw = in_array($code, self::CODES, true) && is_file($path) ? require $path : [];
+                foreach (Value::map($raw) as $k => $v) {
+                    if (is_string($v)) {
+                        $strings[$k] = $v;
+                    }
                 }
             }
             self::$files[$code] = $strings;

@@ -145,6 +145,30 @@ final class Client
         return $this->call('GET', '/credits', 'credits');
     }
 
+    /**
+     * The account's storefronts and how each sells through another shop
+     * (scope storefront:write).
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function storefronts(): array
+    {
+        return Value::maps($this->call('GET', '/storefront/external-urls', 'storefronts')['storefronts'] ?? null);
+    }
+
+    /**
+     * Sets a storefront's external-shop addresses (it replaces them all):
+     * storefront_id, external, url, packages (id → address), renew_url,
+     * panel_trials, panel_login.
+     *
+     * @param array<string,mixed> $body
+     * @return array<string,mixed> the storefront as it is now
+     */
+    public function setStorefront(array $body, string $idemKey): array
+    {
+        return $this->call('PUT', '/storefront/external-urls', 'storefront', $body, $idemKey);
+    }
+
     /** @return list<array<string,mixed>> */
     public function findLines(string $field, string $value): array
     {

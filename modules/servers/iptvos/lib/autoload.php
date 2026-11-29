@@ -25,3 +25,7 @@ require_once __DIR__ . '/Zip.php';
 require_once __DIR__ . '/Update.php';
 require_once __DIR__ . '/Updater.php';
 require_once __DIR__ . '/UpdatePage.php';
+// the setup wizard of IPTV OS Manager, and the welcome e-mail it installs
+require_once __DIR__ . '/setup/SetupWhmcs.php';
+require_once __DIR__ . '/setup/WelcomeMail.php';
+require_once __DIR__ . '/setup/SetupWizard.php';

@@ -63,3 +63,4 @@ function logActivity(string $message, int $userId = 0): void
 }
 
 require __DIR__ . '/../modules/addons/iptvos/hooks.php';
+require __DIR__ . '/../modules/servers/iptvos/hooks.php';

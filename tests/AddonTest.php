@@ -81,6 +81,8 @@ final class AddonTest extends TestCase
     {
         iptvos_activate();
         Capsule::$tables[Activity::TABLE][] = ['action' => 'create'];
+        // a server exists: the page is the status, not the setup wizard (SetupWizardTest)
+        Capsule::$tables['tblservers'] = [['id' => 1, 'type' => 'iptvos', 'name' => 'IPTV OS', 'hostname' => 'panel.example.com', 'secure' => 'on', 'port' => '']];
         ob_start();
         iptvos_output(['modulelink' => 'addonmodules.php?module=iptvos']);
         $html = (string) ob_get_clean();
