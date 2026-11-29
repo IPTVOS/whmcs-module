@@ -90,6 +90,22 @@ final class LangTest extends TestCase
         $this->assertSame('es', Lang::forClient(['clientsdetails' => ['language' => '']])->code);
     }
 
+    public function testTheManagerCanFixTheClientsLanguage(): void
+    {
+        Capsule::$tables['tbladdonmodules'] = [['module' => 'iptvos', 'setting' => 'mgr_client_language', 'value' => 'fr']];
+        $this->assertSame('fr', Lang::forClient(['clientsdetails' => ['language' => 'turkish']])->code, 'IPTV OS Manager › Settings');
+        Capsule::$tables['tbladdonmodules'] = [['module' => 'iptvos', 'setting' => 'mgr_client_language', 'value' => '']];
+        $this->assertSame('tr', Lang::forClient(['clientsdetails' => ['language' => 'turkish']])->code, '"" = the client\'s own');
+    }
+
+    /** The manager's texts are their own files (lang/manager/), merged with the module's. */
+    public function testManagerTexts(): void
+    {
+        $this->assertSame('Panel charge on WHMCS line', Lang::get('en')->t('mgr.kind_charge'));
+        $this->assertSame('WHMCS hattında panel ödemesi', Lang::get('tr')->t('mgr.kind_charge'));
+        $this->assertSame('Your TV access', Lang::get('en')->t('client.title'), 'the module\'s own texts are still there');
+    }
+
     public function testAdminLanguage(): void
     {
         $this->assertSame('en', Lang::forAdmin()->code);

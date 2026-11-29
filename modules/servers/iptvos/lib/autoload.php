@@ -18,3 +18,13 @@ require_once __DIR__ . '/WhmcsStore.php';
 require_once __DIR__ . '/Activity.php';
 require_once __DIR__ . '/Migrations.php';
 require_once __DIR__ . '/ModuleCall.php';
+// the addon's management (IPTV OS Manager)
+require_once __DIR__ . '/manager/Base.php';
+require_once __DIR__ . '/manager/Panels.php';
+require_once __DIR__ . '/manager/Reconcile.php';
+require_once __DIR__ . '/manager/Import.php';
+require_once __DIR__ . '/manager/ActivitySearch.php';
+require_once __DIR__ . '/manager/Jobs.php';
+require_once __DIR__ . '/manager/Manager.php';
+require_once __DIR__ . '/manager/Widget.php';
+require_once __DIR__ . '/manager/ServiceTab.php';

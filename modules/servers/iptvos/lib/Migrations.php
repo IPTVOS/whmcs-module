@@ -47,13 +47,13 @@ final class Migrations
         return $ran;
     }
 
-    /** The activity table. */
+    /**
+     * The activity, the mismatches of the reconciliation, the import's
+     * batches and the panels' kept health. Each table is made when missing.
+     */
     private function v1_0_0(): void
     {
-        if ($this->schema->hasTable(Activity::TABLE)) {
-            return;
-        }
-        $this->schema->create(Activity::TABLE, static function (Blueprint $t): void {
+        $this->table(Activity::TABLE, static function (Blueprint $t): void {
             $t->increments('id');
             $t->dateTime('created_at');
             $t->string('action', 32);
@@ -68,5 +68,50 @@ final class Migrations
             $t->index('created_at');
             $t->index('service_id');
         });
+        $this->table(Mismatches::TABLE, static function (Blueprint $t): void {
+            $t->increments('id');
+            $t->unsignedInteger('server_id');
+            $t->string('ref', 128);
+            $t->string('kind', 32);
+            $t->unsignedInteger('service_id')->nullable();
+            $t->unsignedInteger('line_id')->nullable();
+            $t->unsignedInteger('order_id')->nullable();
+            $t->string('fix', 32)->default('');
+            $t->text('detail');
+            $t->dateTime('first_seen');
+            $t->dateTime('last_seen');
+            $t->dateTime('reviewed_at')->nullable();
+            $t->unsignedInteger('reviewed_by')->nullable();
+            $t->unique(['server_id', 'ref']);
+            $t->index('reviewed_at');
+        });
+        $this->table(Importer::TABLE, static function (Blueprint $t): void {
+            $t->increments('id');
+            $t->string('batch', 32);
+            $t->unsignedInteger('server_id');
+            $t->unsignedInteger('line_id');
+            $t->string('state', 16);
+            $t->unsignedInteger('client_id')->nullable();
+            $t->unsignedInteger('product_id')->nullable();
+            $t->unsignedInteger('service_id')->nullable();
+            $t->text('plan');
+            $t->text('message');
+            $t->dateTime('updated_at');
+            $t->index('batch');
+        });
+        $this->table(Health::TABLE, static function (Blueprint $t): void {
+            $t->unsignedInteger('server_id');
+            $t->dateTime('checked_at');
+            $t->text('data');
+            $t->unique('server_id');
+        });
+    }
+
+    /** @param \Closure(Blueprint):void $columns */
+    private function table(string $name, \Closure $columns): void
+    {
+        if (!$this->schema->hasTable($name)) {
+            $this->schema->create($name, $columns);
+        }
     }
 }

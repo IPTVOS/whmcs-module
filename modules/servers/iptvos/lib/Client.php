@@ -171,6 +171,83 @@ final class Client
     }
 
     /**
+     * One page of the account's lines by id (limit 1–500), for the
+     * reconciliation, the import and WHMCS' Server Sync.
+     *
+     * @return array{lines:list<array<string,mixed>>,next:int|null}
+     */
+    public function linesPage(int $after = 0, int $limit = 500): array
+    {
+        $r = $this->call('GET', '/lines?' . http_build_query(['after' => $after, 'limit' => $limit]), 'list-lines');
+        $next = $r['next_after'] ?? null;
+        return ['lines' => Value::maps($r['lines'] ?? null), 'next' => $next === null ? null : Value::int($next)];
+    }
+
+    /**
+     * Every line of the account (pages of 500).
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function allLines(): array
+    {
+        $out = [];
+        $after = 0;
+        for ($pages = 0; $pages < 1000; $pages++) {
+            $page = $this->linesPage($after);
+            $out = array_merge($out, $page['lines']);
+            if ($page['next'] === null || $page['next'] <= $after) {
+                break;
+            }
+            $after = $page['next'];
+        }
+        return $out;
+    }
+
+    /**
+     * The panel's own pending and paid orders on lines that have an
+     * external_ref (lines WHMCS bills), every page.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function panelOrders(): array
+    {
+        $out = [];
+        $after = 0;
+        for ($pages = 0; $pages < 1000; $pages++) {
+            $r = $this->call('GET', '/lines/panel-orders?' . http_build_query(['after' => $after, 'limit' => 500]), 'panel-orders');
+            $out = array_merge($out, Value::maps($r['orders'] ?? null));
+            $next = Value::int($r['next_after'] ?? null);
+            if ($next <= $after) {
+                break;
+            }
+            $after = $next;
+        }
+        return $out;
+    }
+
+    /**
+     * Links a line to a WHMCS service ("" unlinks it); nothing is charged.
+     *
+     * @return array<string,mixed>
+     */
+    public function setExternalRef(int $id, string $ref, string $idemKey): array
+    {
+        return $this->call('POST', '/lines/' . $id . '/external-ref', 'external-ref', ['external_ref' => $ref], $idemKey);
+    }
+
+    /**
+     * A one-time sign-in link to the panel, valid 60 seconds (on a line's
+     * page when $lineId > 0). Needs the key's scope panel:login.
+     *
+     * @return array{url:string,expires_at:string}
+     */
+    public function sso(int $lineId = 0): array
+    {
+        $r = $this->call('POST', '/sso', 'sso', $lineId > 0 ? ['line_id' => $lineId] : []);
+        return ['url' => Value::str($r['url'] ?? null), 'expires_at' => Value::str($r['expires_at'] ?? null)];
+    }
+
+    /**
      * One API call. Without an answer, on 429, 502–504 and while the same
      * key still runs (409 idempotency_in_progress) it is retried with the
      * same Idempotency-Key: the panel then answers the first result again
@@ -219,7 +296,8 @@ final class Client
             $raw = json_decode($res->body, true);
             $data = is_array($raw) ? Value::map($raw) : null;
             if ($data !== null) {
-                foreach (['password', 'portal'] as $k) {
+                // a sign-in link is a login of its own: never in a log
+                foreach ($action === 'sso' ? ['password', 'portal', 'url'] : ['password', 'portal'] as $k) {
                     if (isset($data[$k]) && is_string($data[$k]) && $data[$k] !== '') {
                         $secrets[] = $data[$k];
                     }

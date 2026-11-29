@@ -11,11 +11,16 @@ define('WHMCS', true);
 require __DIR__ . '/../modules/servers/iptvos/lib/autoload.php';
 require __DIR__ . '/WhmcsFakes.php';
 require __DIR__ . '/Fakes.php';
+require __DIR__ . '/World.php';
 require __DIR__ . '/../modules/servers/iptvos/iptvos.php';
 require __DIR__ . '/../modules/addons/iptvos/iptvos.php';
 
 /** @var list<array<int,mixed>> */
 $GLOBALS['iptvos_test_log'] = [];
+/** @var array<string,list<callable>> hook point → its functions (hooks.php) */
+$GLOBALS['iptvos_test_hooks'] = [];
+/** @var array<string,list<array<string,mixed>>> what localAPI answers per command, in order (the last one repeats) */
+$GLOBALS['iptvos_test_localapi_answers'] = [];
 /** @var list<array{string,array<string,mixed>}> */
 $GLOBALS['iptvos_test_localapi'] = [];
 /** @var array<string,mixed> what localAPI answers */
@@ -30,5 +35,30 @@ function logModuleCall(string $module, string $action, mixed $request, mixed $re
 function localAPI(string $command, array $values, ?string $admin = null): array
 {
     $GLOBALS['iptvos_test_localapi'][] = [$command, $values];
+    $queue = &$GLOBALS['iptvos_test_localapi_answers'][$command];
+    if (is_array($queue) && $queue !== []) {
+        return count($queue) > 1 ? array_shift($queue) : $queue[0];
+    }
     return $GLOBALS['iptvos_test_localapi_answer'];
 }
+
+function add_hook(string $hook, int $priority, callable $fn): void
+{
+    $GLOBALS['iptvos_test_hooks'][$hook][] = $fn;
+}
+
+function generate_token(string $type = 'form'): string
+{
+    return 'whmcs-token';
+}
+
+/** @var list<string> */
+$GLOBALS['iptvos_test_activity'] = [];
+
+function logActivity(string $message, int $userId = 0): void
+{
+    $GLOBALS['iptvos_test_activity'][] = $message;
+}
+
+// last: its hooks go to $GLOBALS['iptvos_test_hooks'] (add_hook above)
+require __DIR__ . '/../modules/addons/iptvos/hooks.php';

@@ -1,0 +1,205 @@
+/*
+ * IPTV OS Manager – admin area styles (addon pages, wizard, dashboard, widget).
+ *
+ * Sits on top of WHMCS' admin theme (Blend: Bootstrap 3 + Font Awesome 5).
+ * Layout and controls come from Bootstrap 3 classes (panel, table, btn,
+ * form-control, nav-tabs, label), so the pages look native; this file only
+ * adds what Bootstrap 3 has no class for. Every selector is scoped under
+ * .iptvos-admin or .iptvos-widget; nothing here touches WHMCS' own markup.
+ * Font: inherited from the admin theme, no web font.
+ */
+
+.iptvos-admin,
+.iptvos-widget {
+  /* Neutrals */
+  --iptvos-text: #1f2937;          /* 14.7:1 on white */
+  --iptvos-muted: #5b6472;         /* 5.9:1 on white, 5.5:1 on surface-2 */
+  --iptvos-border: #dde2e8;
+  --iptvos-surface: #ffffff;
+  --iptvos-surface-2: #f5f7fa;
+  /* Brand: the header mark and the wizard progress only */
+  --iptvos-navy: #0b1220;
+  --iptvos-accent: #2563eb;        /* 5.2:1 on white */
+  --iptvos-accent-soft: #eff4ff;
+  /* Status: text colour on its soft background, all ≥ 4.5:1 */
+  --iptvos-ok: #157f3b;      --iptvos-ok-soft: #ecfdf3;
+  --iptvos-warn: #93400d;    --iptvos-warn-soft: #fff7e6;
+  --iptvos-danger: #b42318;  --iptvos-danger-soft: #fef3f2;
+  --iptvos-info: #1d4ed8;    --iptvos-info-soft: #eff4ff;
+  --iptvos-neutral: #475467; --iptvos-neutral-soft: #f2f4f7;
+  /* Spacing: 4 px steps */
+  --iptvos-s1: 4px; --iptvos-s2: 8px; --iptvos-s3: 12px;
+  --iptvos-s4: 16px; --iptvos-s5: 24px; --iptvos-s6: 32px;
+  /* Type: relative to the admin theme's 13 px body */
+  --iptvos-fs-xs: 11px; --iptvos-fs-sm: 12px; --iptvos-fs-md: 13px;
+  --iptvos-fs-lg: 16px; --iptvos-fs-xl: 20px; --iptvos-fs-kpi: 26px;
+  --iptvos-mono: SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  /* Shape */
+  --iptvos-radius: 4px; --iptvos-radius-lg: 6px; --iptvos-pill: 999px;
+  --iptvos-shadow: 0 1px 2px rgba(16, 24, 40, .06);
+  color: var(--iptvos-text);
+}
+
+/* ---- Addon header: the only place with the IPTV OS mark -------------- */
+.iptvos-admin .iptvos-header { display: flex; align-items: center; gap: var(--iptvos-s3); margin: 0 0 var(--iptvos-s4); }
+.iptvos-admin .iptvos-header__mark { width: 28px; height: 28px; flex: none; }
+.iptvos-admin .iptvos-header__title { margin: 0; font-size: var(--iptvos-fs-xl); font-weight: 600; line-height: 1.2; }
+.iptvos-admin .iptvos-header__version { color: var(--iptvos-muted); font-size: var(--iptvos-fs-sm); }
+.iptvos-admin .iptvos-header__aside { margin-left: auto; display: flex; gap: var(--iptvos-s2); align-items: center; }
+.iptvos-admin .nav-tabs { margin-bottom: var(--iptvos-s4); }
+.iptvos-admin .nav-tabs > li > a .fas { margin-right: 6px; opacity: .8; }
+
+/* ---- Update banner ---------------------------------------------------- */
+.iptvos-banner { display: flex; align-items: center; gap: var(--iptvos-s3); padding: var(--iptvos-s3) var(--iptvos-s4); margin-bottom: var(--iptvos-s4);
+  border: 1px solid #c7d7fe; border-left: 4px solid var(--iptvos-info); border-radius: var(--iptvos-radius); background: var(--iptvos-info-soft); color: var(--iptvos-text); }
+.iptvos-banner > .fas { color: var(--iptvos-info); font-size: 18px; }
+.iptvos-banner__text { flex: 1 1 auto; min-width: 0; }
+.iptvos-banner__text small { display: block; color: var(--iptvos-muted); }
+.iptvos-banner__actions { display: flex; gap: var(--iptvos-s2); flex: none; }
+.iptvos-banner--warn { border-color: #fbd38d; border-left-color: #b45309; background: var(--iptvos-warn-soft); }
+.iptvos-banner--warn > .fas { color: #b45309; }
+
+/* ---- Status chips (in tables, panel headers) -------------------------- */
+.iptvos-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: var(--iptvos-pill);
+  font-size: var(--iptvos-fs-sm); font-weight: 600; line-height: 18px; white-space: nowrap; }
+.iptvos-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.iptvos-chip--ok { color: var(--iptvos-ok); background: var(--iptvos-ok-soft); }
+.iptvos-chip--warn { color: var(--iptvos-warn); background: var(--iptvos-warn-soft); }
+.iptvos-chip--danger { color: var(--iptvos-danger); background: var(--iptvos-danger-soft); }
+.iptvos-chip--info { color: var(--iptvos-info); background: var(--iptvos-info-soft); }
+.iptvos-chip--neutral { color: var(--iptvos-neutral); background: var(--iptvos-neutral-soft); }
+.iptvos-chip--plain::before { display: none; }
+
+/* ---- KPI tiles -------------------------------------------------------- */
+.iptvos-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--iptvos-s4); margin-bottom: var(--iptvos-s4); }
+.iptvos-kpi { padding: var(--iptvos-s4); border: 1px solid var(--iptvos-border); border-radius: var(--iptvos-radius-lg); background: var(--iptvos-surface); box-shadow: var(--iptvos-shadow); }
+.iptvos-kpi__label { color: var(--iptvos-muted); font-size: var(--iptvos-fs-sm); font-weight: 600; }
+.iptvos-kpi__value { margin-top: 2px; font-size: var(--iptvos-fs-kpi); font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.iptvos-kpi__hint { margin-top: 2px; color: var(--iptvos-muted); font-size: var(--iptvos-fs-sm); }
+.iptvos-kpi--warn .iptvos-kpi__value { color: var(--iptvos-warn); }
+.iptvos-kpi--danger .iptvos-kpi__value { color: var(--iptvos-danger); }
+@media (max-width: 991px) { .iptvos-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---- Panels (Bootstrap 3 .panel) tweaks ------------------------------- */
+.iptvos-admin .panel { border-color: var(--iptvos-border); border-radius: var(--iptvos-radius-lg); box-shadow: var(--iptvos-shadow); }
+.iptvos-admin .panel-heading { display: flex; align-items: center; gap: var(--iptvos-s2); }
+.iptvos-admin .panel-heading .panel-title { font-weight: 600; }
+.iptvos-admin .panel-heading .iptvos-aside { margin-left: auto; display: flex; gap: var(--iptvos-s2); align-items: center; font-size: var(--iptvos-fs-sm); color: var(--iptvos-muted); }
+.iptvos-admin .table > thead > tr > th { color: var(--iptvos-muted); font-size: var(--iptvos-fs-sm); font-weight: 600; border-bottom-width: 1px; white-space: nowrap; }
+.iptvos-admin .table > tbody > tr > td { vertical-align: middle; }
+.iptvos-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.iptvos-mono { font-family: var(--iptvos-mono); font-size: 12px; }
+.iptvos-muted { color: var(--iptvos-muted); }
+.iptvos-sub { display: block; color: var(--iptvos-muted); font-size: var(--iptvos-fs-sm); }
+
+/* Credit balance with its low-credit threshold */
+.iptvos-meter { position: relative; height: 6px; margin-top: 4px; border-radius: var(--iptvos-pill); background: var(--iptvos-neutral-soft); overflow: hidden; min-width: 90px; }
+.iptvos-meter > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--iptvos-ok); }
+.iptvos-meter--low > span { background: #b45309; }
+.iptvos-meter__mark { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--iptvos-text); opacity: .45; }
+
+/* Filter pills above the reconciliation table */
+.iptvos-filters { display: flex; flex-wrap: wrap; gap: var(--iptvos-s2); margin-bottom: var(--iptvos-s3); }
+.iptvos-filters .btn .badge { margin-left: 4px; }
+
+/* "Before → after" diff inside a reconciliation row */
+.iptvos-diff { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.iptvos-diff__side { color: var(--iptvos-muted); font-size: var(--iptvos-fs-xs); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+.iptvos-diff .fa-arrow-right { color: var(--iptvos-muted); font-size: 10px; }
+
+/* Scope list */
+.iptvos-scopes { display: flex; flex-wrap: wrap; gap: 4px; }
+.iptvos-scope { padding: 1px 6px; border: 1px solid var(--iptvos-border); border-radius: var(--iptvos-radius); font-family: var(--iptvos-mono); font-size: 11px; background: var(--iptvos-surface-2); }
+.iptvos-scope--extra { border-color: #f5c48a; background: var(--iptvos-warn-soft); color: var(--iptvos-warn); }
+
+/* ---- Wizard ----------------------------------------------------------- */
+.iptvos-steps { display: flex; margin: 0 0 var(--iptvos-s5); padding: 0; list-style: none; counter-reset: iptvos-step; }
+.iptvos-steps > li { position: relative; flex: 1 1 0; text-align: center; font-size: var(--iptvos-fs-sm); color: var(--iptvos-muted); }
+.iptvos-steps > li::before { counter-increment: iptvos-step; content: counter(iptvos-step); position: relative; z-index: 1; display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; margin: 0 auto 6px; border: 2px solid var(--iptvos-border); border-radius: 50%; background: var(--iptvos-surface); font-weight: 600; color: var(--iptvos-muted); }
+.iptvos-steps > li + li::after { content: ""; position: absolute; top: 13px; right: 50%; width: 100%; height: 2px; background: var(--iptvos-border); }
+.iptvos-steps > li.is-done::before { content: "\2713"; border-color: var(--iptvos-ok); background: var(--iptvos-ok); color: #fff; }
+.iptvos-steps > li.is-done + li::after, .iptvos-steps > li.is-done::after { background: var(--iptvos-ok); }
+.iptvos-steps > li.is-current { color: var(--iptvos-text); font-weight: 600; }
+.iptvos-steps > li.is-current::before { border-color: var(--iptvos-accent); color: var(--iptvos-accent); box-shadow: 0 0 0 4px var(--iptvos-accent-soft); }
+.iptvos-steps > li a { color: inherit; }
+
+.iptvos-wizard { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--iptvos-s5); align-items: start; }
+.iptvos-wizard__aside .panel-body { font-size: var(--iptvos-fs-sm); }
+.iptvos-wizard__footer { display: flex; align-items: center; gap: var(--iptvos-s2); padding-top: var(--iptvos-s4); margin-top: var(--iptvos-s4); border-top: 1px solid var(--iptvos-border); }
+.iptvos-wizard__footer .iptvos-grow { flex: 1; }
+@media (max-width: 991px) { .iptvos-wizard { grid-template-columns: 1fr; } }
+
+/* "What this step will do" list: create / update / keep */
+.iptvos-plan { margin: 0; padding: 0; list-style: none; }
+.iptvos-plan > li { display: flex; align-items: flex-start; gap: var(--iptvos-s3); padding: var(--iptvos-s2) 0; border-bottom: 1px dashed var(--iptvos-border); }
+.iptvos-plan > li:last-child { border-bottom: 0; }
+.iptvos-plan__what { flex: 1; }
+.iptvos-plan__what small { display: block; color: var(--iptvos-muted); }
+
+/* Key/value facts (connection result) */
+.iptvos-facts { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 6px var(--iptvos-s4); margin: 0; }
+.iptvos-facts dt { color: var(--iptvos-muted); font-weight: 600; font-size: var(--iptvos-fs-sm); padding-top: 1px; }
+.iptvos-facts dd { margin: 0; }
+
+/* Copy field (IP, URLs) */
+.iptvos-copyfield { display: flex; max-width: 420px; }
+.iptvos-copyfield .form-control { font-family: var(--iptvos-mono); border-top-right-radius: 0; border-bottom-right-radius: 0; background: var(--iptvos-surface-2); }
+.iptvos-copyfield .btn { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
+
+/* Checklist (wizard step 6, update preconditions) */
+.iptvos-check { margin: 0; padding: 0; list-style: none; }
+.iptvos-check > li { display: flex; gap: var(--iptvos-s3); align-items: flex-start; padding: var(--iptvos-s3) 0; border-bottom: 1px solid var(--iptvos-border); }
+.iptvos-check > li:last-child { border-bottom: 0; }
+.iptvos-check__icon { flex: none; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; background: var(--iptvos-ok); margin-top: 1px; }
+.iptvos-check__icon--todo { background: var(--iptvos-surface); border: 2px solid var(--iptvos-border); color: var(--iptvos-muted); }
+.iptvos-check__icon--run { background: var(--iptvos-accent); }
+.iptvos-check__icon--warn { background: #b45309; }
+.iptvos-check__icon--fail { background: var(--iptvos-danger); }
+.iptvos-check__body { flex: 1; min-width: 0; }
+.iptvos-check__body small { display: block; color: var(--iptvos-muted); }
+.iptvos-check__aside { flex: none; color: var(--iptvos-muted); font-size: var(--iptvos-fs-sm); }
+
+/* Changelog */
+.iptvos-changes { margin: 0; padding-left: 18px; }
+.iptvos-changes > li { margin-bottom: 6px; }
+.iptvos-tag { display: inline-block; min-width: 54px; margin-right: 6px; padding: 0 6px; border-radius: var(--iptvos-radius); font-size: var(--iptvos-fs-xs); font-weight: 700; text-align: center; text-transform: uppercase; letter-spacing: .03em; }
+.iptvos-tag--new { color: var(--iptvos-ok); background: var(--iptvos-ok-soft); }
+.iptvos-tag--fix { color: var(--iptvos-info); background: var(--iptvos-info-soft); }
+.iptvos-tag--sec { color: var(--iptvos-danger); background: var(--iptvos-danger-soft); }
+
+/* Empty state */
+.iptvos-empty { padding: var(--iptvos-s6) var(--iptvos-s4); text-align: center; color: var(--iptvos-muted); }
+.iptvos-empty .fas { display: block; margin-bottom: var(--iptvos-s2); font-size: 28px; color: var(--iptvos-ok); }
+
+/* Focus: always visible, also where Bootstrap 3 removes it */
+.iptvos-admin a:focus-visible, .iptvos-admin .btn:focus-visible, .iptvos-admin input:focus-visible,
+.iptvos-widget a:focus-visible, .iptvos-widget .btn:focus-visible { outline: 2px solid var(--iptvos-accent); outline-offset: 2px; }
+
+/* ---- Admin home widget (inside WHMCS' widget frame) -------------------- */
+.iptvos-widget { font-size: var(--iptvos-fs-md); }
+.iptvos-widget__rows { margin: 0; padding: 0; list-style: none; }
+.iptvos-widget__rows > li { display: flex; align-items: center; gap: var(--iptvos-s3); padding: var(--iptvos-s2) var(--iptvos-s4); border-bottom: 1px solid var(--iptvos-border); }
+.iptvos-widget__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.iptvos-widget__name small { display: block; font-weight: 400; color: var(--iptvos-muted); font-size: var(--iptvos-fs-sm); }
+.iptvos-widget__val { text-align: right; font-variant-numeric: tabular-nums; }
+.iptvos-widget__val small { display: block; color: var(--iptvos-muted); font-size: var(--iptvos-fs-xs); }
+.iptvos-widget__stats { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--iptvos-border); }
+.iptvos-widget__stats > a { display: block; padding: var(--iptvos-s3) var(--iptvos-s4); color: inherit; text-decoration: none; }
+.iptvos-widget__stats > a + a { border-left: 1px solid var(--iptvos-border); }
+.iptvos-widget__stats > a:hover { background: var(--iptvos-surface-2); }
+.iptvos-widget__stats b { display: block; font-size: var(--iptvos-fs-xl); font-variant-numeric: tabular-nums; }
+.iptvos-widget__stats span { color: var(--iptvos-muted); font-size: var(--iptvos-fs-sm); }
+.iptvos-widget__note { display: flex; gap: var(--iptvos-s2); align-items: flex-start; padding: var(--iptvos-s2) var(--iptvos-s4); font-size: var(--iptvos-fs-sm); border-bottom: 1px solid var(--iptvos-border); }
+.iptvos-widget__note .fas { margin-top: 2px; }
+.iptvos-widget__note--update { background: var(--iptvos-info-soft); }
+.iptvos-widget__note--update .fas { color: var(--iptvos-info); }
+.iptvos-widget__note--error .fas { color: var(--iptvos-danger); }
+.iptvos-widget__foot { display: flex; justify-content: space-between; padding: var(--iptvos-s2) var(--iptvos-s4); font-size: var(--iptvos-fs-sm); }
+
+/* ---- Added with the pages (IPT-407) ----------------------------------- */
+.iptvos-admin .iptvos-inline { display: inline-block; margin: 0; }
+.iptvos-admin .iptvos-inline .form-control { display: inline-block; width: 220px; }
+.iptvos-admin .iptvos-filters > div { min-width: 0; }
+.iptvos-admin .iptvos-filters label.iptvos-sub { margin-bottom: 2px; }
+.iptvos-admin tr.iptvos-muted td { color: var(--iptvos-muted); }

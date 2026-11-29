@@ -15,6 +15,8 @@ final class Provisioner
     /** @var callable():int */
     private $clock;
     private Lang $lang;
+    /** @var list<string> the key's scopes from the service tab's ping (adminFields), [] before one */
+    public array $pingScopes = [];
 
     /** @param callable():int|null $clock unix time, the Idempotency-Key without an invoice */
     public function __construct(
@@ -367,7 +369,9 @@ final class Provisioner
             $f[$l->t('admin.mac')] = $h(implode(', ', $macs));
         }
         try {
-            $api = Value::int($this->client->ping()['api_version'] ?? null);
+            $ping = $this->client->ping();
+            $this->pingScopes = Value::strings($ping['scopes'] ?? null);
+            $api = Value::int($ping['api_version'] ?? null);
             $f[$l->t('admin.api')] = 'v' . $api . ($api > Module::API_VERSION
                 ? ' <span style="color:#c60">' . $h($l->t('admin.api_newer', ['known' => Module::API_VERSION])) . '</span>'
                 : '');

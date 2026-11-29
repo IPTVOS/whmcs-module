@@ -20,8 +20,10 @@ if (!defined('WHMCS')) {
 
 use IptvOs\Whmcs\Activity;
 use IptvOs\Whmcs\Lang;
+use IptvOs\Whmcs\Manager;
 use IptvOs\Whmcs\Migrations;
 use IptvOs\Whmcs\Module;
+use IptvOs\Whmcs\Page;
 use IptvOs\Whmcs\Requirements;
 use IptvOs\Whmcs\Value;
 use IptvOs\Whmcs\Whmcs;
@@ -106,7 +108,8 @@ function iptvos_upgrade(array $vars): void
 }
 
 /**
- * The addon's page (Addons › IPTV OS Manager): what it runs on.
+ * The addon's pages (Addons › IPTV OS Manager): Dashboard, Reconciliation,
+ * Import, Activity, Settings (lib/manager/Manager.php).
  *
  * @param array<string,mixed> $vars
  */
@@ -116,7 +119,46 @@ function iptvos_output(array $vars): void
         echo '<div class="alert alert-danger">' . htmlspecialchars(iptvos_addon_nolib(), ENT_QUOTES, 'UTF-8') . '</div>';
         return;
     }
-    echo iptvos_addon_status(Lang::forAdmin());
+    $l = Lang::forAdmin();
+    $m = new Manager(Value::str($vars['modulelink'] ?? null, 'addonmodules.php?module=iptvos'), Whmcs::adminId(), $l);
+    $server = Value::map($_SERVER);
+    $page = $m->handle(Value::map($_GET), Value::map($_POST), Value::str($server['REQUEST_METHOD'] ?? null, 'GET'));
+    if (!iptvos_addon_send($page)) {
+        $problem = Requirements::problem($l);
+        echo $problem !== null ? '<div class="alert alert-danger">' . htmlspecialchars($problem, ENT_QUOTES, 'UTF-8') . '</div>' : '';
+        echo $page->html;
+        if (Value::str(Value::map($_GET)['page'] ?? null) === 'settings') {
+            echo iptvos_addon_status($l);
+        }
+    }
+}
+
+/**
+ * A redirect or a download leaves WHMCS' page: WHMCS buffers the addon's
+ * output, so nothing was sent yet. false: an HTML page to print.
+ */
+function iptvos_addon_send(Page $page): bool
+{
+    if ($page->redirect === '' && $page->download === null) {
+        return false;
+    }
+    if (headers_sent()) {
+        $url = $page->redirect !== '' ? $page->redirect : '';
+        echo '<p><a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">Continue</a></p>';
+        return true;
+    }
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    if ($page->redirect !== '') {
+        header('Location: ' . $page->redirect, true, 303);
+    } elseif ($page->download !== null) {
+        header('Content-Type: ' . $page->download['type']);
+        header('Content-Disposition: attachment; filename="' . $page->download['name'] . '"');
+        header('Cache-Control: no-store');
+        echo $page->download['body'];
+    }
+    exit;
 }
 
 /** The status table: the module's version, WHMCS, PHP and the activity table. */
@@ -138,7 +180,7 @@ function iptvos_addon_status(Lang $l): string
         [$l->t('addon.php'), PHP_VERSION],
         [$l->t('addon.activity'), $activity],
     ];
-    $out = '<div class="iptvos-addon">';
+    $out = '<div class="iptvos-admin iptvos-addon">';
     if ($problem !== null) {
         $out .= '<div class="alert alert-danger">' . $h($problem) . '</div>';
     }

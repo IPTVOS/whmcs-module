@@ -23,11 +23,14 @@ use IptvOs\Whmcs\Client;
 use IptvOs\Whmcs\CurlTransport;
 use IptvOs\Whmcs\DbActivityLog;
 use IptvOs\Whmcs\Lang;
+use IptvOs\Whmcs\ManagerSettings;
 use IptvOs\Whmcs\Module;
 use IptvOs\Whmcs\ModuleCall;
 use IptvOs\Whmcs\Provisioner;
 use IptvOs\Whmcs\Requirements;
+use IptvOs\Whmcs\ServerSync;
 use IptvOs\Whmcs\Service;
+use IptvOs\Whmcs\ServiceTab;
 use IptvOs\Whmcs\Settings;
 use IptvOs\Whmcs\Value;
 use IptvOs\Whmcs\Whmcs;
@@ -42,6 +45,11 @@ function iptvos_MetaData(): array
         'RequiresServer' => true,
         'DefaultSSLPort' => '443',
         'DefaultNonSSLPort' => '80',
+        // Server Sync (Products/Services › Servers › Sync): a line is matched
+        // by its username, its product by the package (Module Settings' first option)
+        'ListAccountsUniqueIdentifierDisplayName' => 'Username',
+        'ListAccountsUniqueIdentifierField' => 'username',
+        'ListAccountsProductField' => 'configoption1',
     ];
 }
 
@@ -49,6 +57,7 @@ function iptvos_MetaData(): array
 function iptvos_ConfigOptions(): array
 {
     $l = Lang::forAdmin();
+    $defaults = ManagerSettings::load(); // IPTV OS Manager › Settings: the defaults of new products
     $package = static fn (string $name, string $desc, bool $none): array => [
         'FriendlyName' => $l->t('opt.' . $name),
         'Type' => 'dropdown',
@@ -66,7 +75,7 @@ function iptvos_ConfigOptions(): array
             'FriendlyName' => $l->t('opt.kind'),
             'Type' => 'dropdown',
             'Options' => ['line' => $l->t('opt.kind_line'), 'mag' => $l->t('opt.kind_mag')],
-            'Default' => 'line',
+            'Default' => $defaults->get('line_kind'),
             'SimpleMode' => true,
             'Description' => $l->t('opt.kind_desc'),
         ],
@@ -74,7 +83,7 @@ function iptvos_ConfigOptions(): array
             'FriendlyName' => $l->t('opt.username_style'),
             'Type' => 'dropdown',
             'Options' => ['whmcs' => $l->t('opt.username_whmcs'), 'random' => $l->t('opt.username_random'), 'email' => $l->t('opt.username_email')],
-            'Default' => 'whmcs',
+            'Default' => $defaults->get('username_style'),
             'SimpleMode' => true,
         ],
         'trial' => [
@@ -110,11 +119,48 @@ function iptvos_PackagesOrNone(array $params): array
  */
 function iptvos_loadPackages(array $params, bool $withNone): array
 {
+    $l = Lang::forAdmin();
+    // kept for IPTV OS Manager › Settings' minutes (with the addon active): every product page asks for the list
+    $minutes = ServiceTab::addonActive() ? ManagerSettings::load()->int('package_cache') : 0;
+    $key = 'packages_' . substr(hash('sha256', iptvos_key($params) . '|' . Value::str($params['serverhostname'] ?? null) . '|' . $l->code . '|' . ($withNone ? '1' : '0')), 0, 16);
+    $kept = Value::map(ManagerSettings::state($key));
+    if ($minutes > 0 && Value::int($kept['at'] ?? null) > time() - 60 * $minutes && is_array($kept['options'] ?? null)) {
+        $out = [];
+        foreach (Value::map($kept['options']) as $id => $label) {
+            $out[$id] = Value::str($label);
+        }
+        return $out;
+    }
     try {
-        return iptvos_provisioner($params, Lang::forAdmin())->packageOptions($withNone);
+        $options = iptvos_provisioner($params, $l)->packageOptions($withNone);
     } catch (ApiError $e) {
         throw new \Exception('IPTV OS: ' . $e->forWhmcs()); // WHMCS shows it at the dropdown
     }
+    if ($minutes > 0) {
+        try {
+            ManagerSettings::setState($key, ['at' => time(), 'options' => $options]);
+        } catch (\Throwable) {
+            // not kept: asked again next time
+        }
+    }
+    return $options;
+}
+
+/**
+ * WHMCS' Server Sync: every line of the server's panel account as an
+ * account WHMCS can import or link (by username).
+ *
+ * @param array<string,mixed> $params
+ * @return array{success:bool,error?:string,accounts?:list<array<string,string>>}
+ */
+function iptvos_ListAccounts(array $params): array
+{
+    try {
+        $lines = iptvos_provisioner($params, Lang::forAdmin())->client()->allLines();
+    } catch (ApiError $e) {
+        return ['success' => false, 'error' => $e->forWhmcs()];
+    }
+    return ['success' => true, 'accounts' => ServerSync::accounts($lines)];
 }
 
 /**
@@ -205,7 +251,12 @@ function iptvos_ResetPassword(array $params): string
  */
 function iptvos_AdminServicesTabFields(array $params): array
 {
-    return iptvos_provisioner($params, Lang::forAdmin())->adminFields(iptvos_service($params));
+    $l = Lang::forAdmin();
+    $p = iptvos_provisioner($params, $l);
+    $service = iptvos_service($params);
+    $fields = $p->adminFields($service);
+    // with IPTV OS Manager: Open in panel (one-time sign-in), the sync state, the actions
+    return ServiceTab::extend($fields, $service, $p->pingScopes, $l);
 }
 
 /**

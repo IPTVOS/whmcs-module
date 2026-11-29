@@ -40,7 +40,7 @@ final class AddonTest extends TestCase
         $this->assertSame('success', $r['status'], $r['description']);
         $this->assertTrue(Capsule::schema()->hasTable(Activity::TABLE));
         $this->assertSame('success', iptvos_activate()['status'], 'again: nothing to do');
-        $this->assertSame(1, Capsule::schema()->creates);
+        $this->assertSame(4, Capsule::schema()->creates, 'the activity, the mismatches, the import, the panels');
     }
 
     public function testActivateRefusesWhmcsBelow9(): void
@@ -71,26 +71,43 @@ final class AddonTest extends TestCase
         iptvos_upgrade(['version' => '0.9.0']);
         $this->assertTrue(Capsule::schema()->hasTable(Activity::TABLE));
         iptvos_upgrade(['version' => Module::VERSION]);
-        $this->assertSame(1, Capsule::schema()->creates);
+        $this->assertSame(4, Capsule::schema()->creates);
     }
 
     public function testOutput(): void
     {
-        iptvos_activate();
-        Capsule::$tables[Activity::TABLE][] = ['action' => 'create'];
+        World::make();
+        Capsule::$tables[Activity::TABLE][] = ['id' => 1, 'created_at' => '2026-11-29 08:00:00', 'action' => 'create', 'result' => 'success'];
         ob_start();
         iptvos_output(['modulelink' => 'addonmodules.php?module=iptvos']);
         $html = (string) ob_get_clean();
+        $this->assertStringContainsString('Panels reachable', $html, 'the dashboard');
+        $this->assertStringNotContainsString('alert-danger', $html);
+        $this->assertStringNotContainsString('<td>' . Module::VERSION . '</td>', $html, 'the status table is on the settings page');
+
+        $_GET = ['page' => 'settings'];
+        ob_start();
+        iptvos_output(['modulelink' => 'addonmodules.php?module=iptvos']);
+        $html = (string) ob_get_clean();
+        $_GET = [];
         $this->assertStringContainsString('<td>' . Module::VERSION . '</td>', $html);
         $this->assertStringContainsString('9.1.2 – supported', $html);
         $this->assertStringContainsString('ready (1 entries)', $html);
-        $this->assertStringNotContainsString('alert-danger', $html);
 
         Whmcs::$version = '8.13.0';
+        ob_start();
+        iptvos_output([]);
+        $this->assertStringContainsString('<div class="alert alert-danger">The IPTV OS module needs WHMCS 9.0 or newer; this is WHMCS 8.13.0.</div>', (string) ob_get_clean());
         Capsule::$schema = new \Illuminate\Database\Schema\Builder();
         $html = iptvos_addon_status(\IptvOs\Whmcs\Lang::get('de'));
         $this->assertStringContainsString('alert-danger', $html);
         $this->assertStringContainsString('fehlt: Addon deaktivieren und wieder aktivieren', $html);
+        World::done();
+    }
+
+    public function testSendIsOnlyForRedirectsAndDownloads(): void
+    {
+        $this->assertFalse(iptvos_addon_send(new \IptvOs\Whmcs\Page('<p>x</p>')));
     }
 
     /**

@@ -77,9 +77,9 @@ python3 - "$(awk '{print $1}' "$TMP/build.out")" <<'PY'
 import sys, zipfile
 names = set(zipfile.ZipFile(sys.argv[1]).namelist())
 need = ["modules/servers/iptvos/iptvos.php", "modules/servers/iptvos/lib/autoload.php", "modules/servers/iptvos/templates/overview.tpl",
-        "modules/addons/iptvos/iptvos.php"]
+        "modules/addons/iptvos/iptvos.php", "modules/addons/iptvos/hooks.php", "modules/addons/iptvos/assets/iptvos-admin.css"]
 need += [m + f for m in ("modules/servers/iptvos/", "modules/addons/iptvos/") for f in ("LICENSE", "README.md", "CHANGELOG.md")]
-need += ["modules/servers/iptvos/lang/%s.php" % c for c in ("en", "de", "tr", "fr", "es")]
+need += ["modules/servers/iptvos/lang/%s%s.php" % (d, c) for d in ("", "manager/") for c in ("en", "de", "tr", "fr", "es")]
 missing = [n for n in need if n not in names]
 stray = [n for n in names if not n.startswith(("modules/servers/iptvos/", "modules/addons/iptvos/"))]
 if missing or stray:

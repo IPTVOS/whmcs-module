@@ -66,6 +66,38 @@ final class ModuleTest extends TestCase
         }
     }
 
+    public function testNewProductsTakeTheManagersDefaults(): void
+    {
+        $opts = iptvos_ConfigOptions();
+        $this->assertSame(['line', 'whmcs'], [$opts['kind']['Default'], $opts['username_style']['Default']]);
+        Capsule::$tables['tbladdonmodules'] = [
+            ['module' => 'iptvos', 'setting' => 'mgr_line_kind', 'value' => 'mag'],
+            ['module' => 'iptvos', 'setting' => 'mgr_username_style', 'value' => 'random'],
+        ];
+        $opts = iptvos_ConfigOptions();
+        $this->assertSame(['mag', 'random'], [$opts['kind']['Default'], $opts['username_style']['Default']]);
+    }
+
+    public function testThePackageListIsKept(): void
+    {
+        $this->panel->on('GET /packages', 200, ['packages' => [['id' => 7, 'name' => 'Basic 30', 'duration_days' => 30, 'max_connections' => 1, 'credits' => 1, 'is_trial' => false, 'enabled' => true]]]);
+        iptvos_Packages($this->params());
+        iptvos_Packages($this->params());
+        $this->assertCount(2, $this->panel->requests, 'without the addon: asked every time, nothing kept');
+        $this->assertArrayNotHasKey('tbladdonmodules', Capsule::$tables);
+        $this->panel->requests = [];
+        Capsule::$tables['tbladdonmodules'] = [['module' => 'iptvos', 'setting' => 'version', 'value' => '1.0.0']];
+        $first = iptvos_Packages($this->params());
+        $this->assertSame(['7'], array_map('strval', array_keys($first)));
+        $this->assertSame($first, iptvos_Packages($this->params()), 'kept ten minutes by default');
+        $this->assertCount(1, $this->panel->requests);
+        $this->assertNotSame($first, iptvos_PackagesOrNone($this->params()), 'with "none" it is its own list');
+        $this->assertCount(2, $this->panel->requests);
+        Capsule::$tables['tbladdonmodules'][] = ['module' => 'iptvos', 'setting' => 'mgr_package_cache', 'value' => '0'];
+        iptvos_Packages($this->params());
+        $this->assertCount(3, $this->panel->requests, '0 = ask every time');
+    }
+
     public function testCreateAccount(): void
     {
         $this->panel->on('POST /lines', 201, line(42));
