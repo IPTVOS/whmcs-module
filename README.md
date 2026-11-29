@@ -105,24 +105,59 @@ Every write sends `Idempotency-Key: whmcs:<serviceid>:<action>:<invoiceid|ts>`.
 
 ## Client area
 
-`templates/overview.tpl` (Smarty) shows the status, package, expiry and
-connections, the Xtream login (server, username, password), the M3U Plus, M3U
-and Enigma2 links, or the portal URL of a MAG box, with copy buttons and a QR
-code (M3U Plus, or the MAG portal). The QR code is made inside WHMCS; no
-outside service sees the login. Restyle the template freely. Its variables:
+`templates/overview.tpl` (Smarty 4, no `{php}`) shows two cards on the
+service's page:
 
-`error`, `kind` (line/mag), `status`, `status_text` (in the client's
-language), `expired`, `expires`, `package`, `max_connections`, `server`,
-`username`, `password`, `m3u`, `m3u_plus`, `enigma2`, `enigma2_script`,
-`player_api`, `portal`, `macs`, `mac_list`, `qr_svg`, `serviceid`, and
-`lang`, the texts (`{$lang.title}`; the `client.*` keys of the language
-files).
+- **Summary:** the line's state (Active, Trial, Suspended, Blocked, Expired),
+  the package, the expiry with "in N days" and a term bar (amber in the last 7
+  days, red once expired) and the connections. **Renew** opens WHMCS'
+  on-demand renewal (`index.php?rp=/cart/service/{id}/renew`, for an active
+  service with a recurring cycle), **Upgrade** WHMCS' upgrade page
+  (`upgrade.php?type=package&id={id}`, when the product has upgrade products).
+  An open invoice of the service replaces Renew with **Pay invoice**.
+- **Set up your device:** tabs Smart TV / IPTV apps (Xtream login), M3U,
+  Android & iOS and Enigma2 (install command, playlist link), or one MAG tab
+  (portal, the MAC on file) for MAG products, with copy buttons, Show / Hide
+  for the password and a QR code made inside WHMCS (no outside service sees
+  the login). A tab without values is left out. While the line is suspended or
+  expired, a notice with **View invoice** / **Renew now** takes its place.
+
+It uses no Bootstrap class, so it looks the same on Twenty-One (Bootstrap 4),
+Six (Bootstrap 3) and Nexus, on a phone too. The look is in
+`assets/iptvos-client.css`, every rule under `.iptvos-ca`: it draws from the
+theme's text colour, so it follows a light or a dark theme, and from the
+theme's accent (Bootstrap's `--primary`). `assets/iptvos-client.js` (no
+library, no outside request) runs the tabs (arrow keys, Home / End, the last
+tab is remembered), copy and Show, finds a dark page and darkens the accent of
+the buttons until white text on it is readable (4.5:1).
+
+There is no IPTV OS name in the client area. Two settings of the addon
+(**Addons › Addon Modules › IPTV OS Manager › Configure**) change it:
+**Client area accent colour** (e.g. `#0f766e`, for Bootstrap 3 themes like
+Six, which have no accent variable) and **Powered by IPTV OS** (off by
+default).
+
+Restyle the template freely. Its variables: `error`, `kind` (line/mag),
+`state` (active, trial, suspended, expired, terminated), `state_text`,
+`package`, `kind_text`, `expires_date`, `expires_rel`, `term_pct` (-1 when the
+line never expires), `term_class` (soon/over), `term_label`, `connections`,
+`renew_url`, `upgrade_url`, `invoice_url`, `support_url`, `tabs` (each with
+`key`, `label`, `icon`, `lead`, `fields` – `id`, `label`, `value`, `secret`,
+`copy_label` –, `mac`, `steps`, `qr`, `qr_text`, `no_password`, `tab_id`,
+`panel_id`), `tab_first`, `icons`, `uid`, `assets`, `version`, `accent`,
+`powered`, `serviceid` and `lang`, the texts (`{$lang.title}`; the `client.*`
+keys of the language files). The panel's values stay there too: `status`,
+`status_text`, `expired`, `expires`, `exp_date`, `is_trial`,
+`max_connections`, `server`, `username`, `password`, `m3u`, `m3u_plus`,
+`enigma2`, `enigma2_script`, `player_api`, `portal`, `macs`, `mac_list`,
+`qr_svg`.
 
 ## Admin area
 
 The service's tab shows the panel line (id, username, type), its live status,
 expiry, package and connections, the panel's API version (with a note when the
-panel is newer than the module knows) and **Open in panel**. With IPTV OS
+panel is newer than the module knows, or too old for it) and **Open in panel**,
+and a newer module version when the panel offers one (see *Updates*). With IPTV OS
 Manager active it also shows whether the service is in sync, **Reset
 password** and **Resend welcome e-mail**, and **Open in panel** signs the
 admin in with a one-time link valid 60 seconds (the key needs `panel:login`;
@@ -174,7 +209,7 @@ can import or link them.
   and which admin roles may run fixes and bulk actions and import (Full
   Administrators always may; only they change the settings).
 - **Widget** on the admin home: credits per panel, open mismatches, failed
-  calls today and the last error.
+  calls today, the last error and the update notice.
 
 Every action needs the form's token and the admin's role.
 
@@ -202,10 +237,42 @@ are masked as in the module log. A failed write never fails the call.
 
 ## Updates
 
-Unpack the newer zip over both module folders. WHMCS then runs the addon's
-upgrade once, which migrates its tables to the new version
-(`lib/Migrations.php`, one step per version; a step checks what is there
-first, so it can run twice). Deactivating the addon keeps its tables.
+The module learns about new versions from **the panel it is connected to**,
+never from iptv-os.com: each panel's `/api/v1/ping` tells the module version
+it ships (`whmcs_module`), so a module is never newer than its panel's API.
+Test Connection and the service tab record what the panel says; the addon's
+page and the dashboard widget ask each IPTV OS server at most every 12 hours
+and keep the answer in WHMCS' settings.
+
+- **Where it shows:** a banner on **Addons › IPTV OS Manager** with *What's
+  new*, the **IPTV OS** widget on the admin dashboard, a *Module update* row
+  on the service tab, and the error of a failed Test Connection (on success
+  WHMCS shows only its own text). With **E-mail about new versions** on (the
+  addon's **Configure**), WHMCS' daily cron e-mails the admins once per new
+  version.
+- **Update your panel first:** when the panel's API is older than the
+  module needs, Test Connection fails and the service tab says so; a new
+  version that needs a newer panel is shown but not installed.
+- **One-click update** (Full Administrators only): the addon downloads the zip
+  from the panel's own address with the server's key, and takes it only when
+  the IPTV OS release key's Ed25519 signature of its checksum line verifies
+  (`lib/ReleaseKey.php`) and the zip has that SHA-256, which must also be
+  ping's. It unpacks only files inside the two module folders, keeps the old
+  folders as the backup (`modules/servers/.iptvos-backup`,
+  `modules/addons/.iptvos-backup`; only the newest is kept), swaps in the new
+  ones, then migrates the addon's tables and shows the result with **Roll
+  back**. A step that fails puts back what it renamed. Roll back puts back
+  both folders; the tables stay, and the older version works with them.
+  It needs PHP's sodium extension (or PHP 8.4's OpenSSL), zlib, and PHP
+  write access to `modules/servers`, `modules/addons` and both module folders.
+- **By hand:** without one of those the banner lists the reason and the
+  steps: download the zip in the panel (**Account › API keys › WHMCS
+  module**), compare its SHA-256, back up both folders, unpack the zip over
+  them. WHMCS then runs the addon's upgrade once, which migrates its tables
+  (`lib/Migrations.php`, one step per version; a step checks what is there
+  first, so it can run twice).
+
+Deactivating the addon keeps its tables.
 
 ## Not in the module
 

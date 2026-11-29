@@ -1,0 +1,147 @@
+/*
+ * IPTV OS – client area (service details page).
+ *
+ * Works on Twenty-One (Bootstrap 4), Six (Bootstrap 3), Nexus and custom
+ * themes because it uses no framework class: everything is scoped under
+ * .iptvos-ca and drawn from the theme's own text colour (currentColor), so
+ * it follows a light or a dark theme without being told. The accent is the
+ * reseller's: Bootstrap 4/5's --primary / --bs-primary when the theme has
+ * it, else the "Accent colour" addon setting, else blue. No web font, no
+ * icon font (inline SVG), no outside request.
+ */
+
+.iptvos-ca {
+  --iptvos-ca-accent: var(--iptvos-ca-brand, var(--bs-primary, var(--primary, #2563eb)));
+  --iptvos-ca-on-accent: #ffffff;
+  /* Button fill: the accent, darkened by iptvos-client.js until white text reaches 4.5:1 */
+  --iptvos-ca-accent-btn: var(--iptvos-ca-accent);
+  --iptvos-ca-line: color-mix(in srgb, currentColor 16%, transparent);
+  --iptvos-ca-soft: color-mix(in srgb, currentColor 2.5%, transparent);
+  --iptvos-ca-soft-2: color-mix(in srgb, currentColor 6%, transparent);
+  --iptvos-ca-muted: color-mix(in srgb, currentColor 72%, transparent);
+  /* Status: solid fill with white text, readable on light and dark pages */
+  --iptvos-ca-active: #157f3b;
+  --iptvos-ca-trial: #1d4ed8;
+  --iptvos-ca-suspended: #b45309;
+  --iptvos-ca-expired: #b42318;
+  --iptvos-ca-terminated: #475467;
+  --iptvos-ca-r: 8px;
+  --iptvos-ca-r-sm: 6px;
+  --iptvos-ca-gap: 16px;
+  --iptvos-ca-mono: SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  display: grid;
+  gap: var(--iptvos-ca-gap);
+  margin: 0 0 24px;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: left;
+}
+.iptvos-ca *, .iptvos-ca *::before, .iptvos-ca *::after { box-sizing: border-box; }
+.iptvos-ca svg.iptvos-ca__i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+
+/* Cards */
+.iptvos-ca__card { border: 1px solid var(--iptvos-ca-line); border-radius: var(--iptvos-ca-r); background: var(--iptvos-ca-soft); overflow: hidden; }
+.iptvos-ca__head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 16px 20px; border-bottom: 1px solid var(--iptvos-ca-line); }
+.iptvos-ca__title { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.3; color: inherit; }
+.iptvos-ca__sub { color: var(--iptvos-ca-muted); font-size: 13px; }
+.iptvos-ca__body { padding: 20px; }
+
+/* Status pill */
+.iptvos-ca__status { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; color: #fff; font-size: 13px; font-weight: 600; line-height: 20px; }
+.iptvos-ca__status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .9; }
+.iptvos-ca__status--active { background: var(--iptvos-ca-active); }
+.iptvos-ca__status--trial { background: var(--iptvos-ca-trial); }
+.iptvos-ca__status--suspended { background: var(--iptvos-ca-suspended); }
+.iptvos-ca__status--expired { background: var(--iptvos-ca-expired); }
+.iptvos-ca__status--terminated { background: var(--iptvos-ca-terminated); }
+
+/* Summary: package, expiry, connections */
+.iptvos-ca__facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+.iptvos-ca__fact { padding: 16px 20px; min-width: 0; }
+.iptvos-ca__fact + .iptvos-ca__fact { border-left: 1px solid var(--iptvos-ca-line); }
+.iptvos-ca__fact dt { color: var(--iptvos-ca-muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.iptvos-ca__fact dd { margin: 4px 0 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.iptvos-ca__fact dd small { display: block; color: var(--iptvos-ca-muted); font-size: 13px; font-weight: 400; }
+.iptvos-ca__bar { height: 6px; margin-top: 8px; border-radius: 999px; background: var(--iptvos-ca-soft-2); overflow: hidden; }
+.iptvos-ca__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--iptvos-ca-accent); }
+.iptvos-ca__bar--soon > span { background: var(--iptvos-ca-suspended); }
+.iptvos-ca__bar--over > span { background: var(--iptvos-ca-expired); }
+.iptvos-ca__actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 20px; }
+
+/* Buttons: own class, so BS3's btn-default and BS4's missing style don't matter */
+.iptvos-ca .iptvos-ca__btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 14px; margin: 0;
+  border: 1px solid var(--iptvos-ca-line); border-radius: var(--iptvos-ca-r-sm); background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 600;
+  line-height: 1.2; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.iptvos-ca .iptvos-ca__btn:hover { background: var(--iptvos-ca-soft-2); color: inherit; text-decoration: none; }
+.iptvos-ca .iptvos-ca__btn--primary { border-color: var(--iptvos-ca-accent-btn); background: var(--iptvos-ca-accent-btn); color: var(--iptvos-ca-on-accent); }
+.iptvos-ca .iptvos-ca__btn--primary:hover { background: var(--iptvos-ca-accent-btn); color: var(--iptvos-ca-on-accent); filter: brightness(.92); }
+.iptvos-ca .iptvos-ca__btn--sm { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+.iptvos-ca .iptvos-ca__btn.is-done { border-color: var(--iptvos-ca-active); color: var(--iptvos-ca-active); }
+.iptvos-ca--dark .iptvos-ca__btn.is-done { border-color: #4ade80; color: #4ade80; }
+.iptvos-ca .iptvos-ca__btn:focus-visible, .iptvos-ca__tab:focus-visible, .iptvos-ca__input:focus-visible, .iptvos-ca__panel:focus-visible { outline: 2px solid var(--iptvos-ca-accent); outline-offset: 2px; }
+
+/* Notice (suspended, expired, error) */
+.iptvos-ca__notice { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--iptvos-ca-line); border-left: 4px solid var(--iptvos-ca-suspended); border-radius: var(--iptvos-ca-r); background: var(--iptvos-ca-soft); }
+.iptvos-ca__notice--expired { border-left-color: var(--iptvos-ca-expired); }
+.iptvos-ca__notice p { margin: 2px 0 8px; color: var(--iptvos-ca-muted); }
+.iptvos-ca__notice strong { display: block; }
+.iptvos-ca__notice a:not(.iptvos-ca__btn) { color: inherit; text-decoration: underline; }
+
+/* Device tabs */
+.iptvos-ca__tabs { display: flex; gap: 4px; padding: 0 12px; margin: 0; border-bottom: 1px solid var(--iptvos-ca-line); overflow-x: auto; scrollbar-width: thin; }
+.iptvos-ca__tab { display: inline-flex; align-items: center; gap: 8px; padding: 12px 10px 10px; margin: 0 0 -1px; border: 0; border-bottom: 3px solid transparent; background: none;
+  color: var(--iptvos-ca-muted); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.iptvos-ca__tab:hover { color: inherit; }
+.iptvos-ca__tab[aria-selected="true"] { color: inherit; border-bottom-color: var(--iptvos-ca-accent); }
+.iptvos-ca__panel[hidden] { display: none; }
+.iptvos-ca__panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; padding: 20px; }
+.iptvos-ca__panel--wide { grid-template-columns: minmax(0, 1fr); }
+.iptvos-ca__lead { margin: 0 0 16px; color: var(--iptvos-ca-muted); font-size: 14px; }
+
+/* Field with copy button */
+.iptvos-ca__field { margin: 0 0 12px; }
+.iptvos-ca__label { display: block; margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.iptvos-ca__row { display: flex; gap: 6px; }
+.iptvos-ca__input { flex: 1 1 auto; min-width: 0; height: 36px; padding: 6px 10px; margin: 0; border: 1px solid var(--iptvos-ca-line); border-radius: var(--iptvos-ca-r-sm);
+  background: var(--iptvos-ca-soft-2); color: inherit; font-family: var(--iptvos-ca-mono); font-size: 13px; box-shadow: none; }
+.iptvos-ca__input[type="password"] { letter-spacing: .15em; }
+
+/* Steps */
+.iptvos-ca__steps { margin: 16px 0 0; padding-left: 20px; color: var(--iptvos-ca-muted); font-size: 14px; }
+.iptvos-ca__steps li { margin-bottom: 4px; }
+.iptvos-ca__steps b { color: var(--iptvos-ca-fg, inherit); font-weight: 600; }
+
+/* QR: always dark modules on white, with a quiet zone, so phones can scan it on a dark page too */
+.iptvos-ca__qr { width: 196px; text-align: center; }
+.iptvos-ca__qr-img { display: block; padding: 12px; border-radius: var(--iptvos-ca-r); background: #fff; border: 1px solid var(--iptvos-ca-line); }
+.iptvos-ca__qr-img svg { display: block; width: 100%; height: auto; }
+.iptvos-ca__qr p { margin: 8px 0 0; color: var(--iptvos-ca-muted); font-size: 13px; line-height: 1.4; }
+
+.iptvos-ca__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: var(--iptvos-ca-muted); font-size: 13px; }
+.iptvos-ca__foot p { margin: 0; }
+.iptvos-ca__powered { opacity: .85; }
+
+/* Dark pages: set by iptvos-client.js from the page background */
+.iptvos-ca--dark { --iptvos-ca-soft: color-mix(in srgb, currentColor 5%, transparent); }
+
+/* Phone */
+@media (max-width: 575px) {
+  .iptvos-ca { font-size: 15px; }
+  .iptvos-ca__head, .iptvos-ca__body { padding: 14px 16px; }
+  .iptvos-ca__facts { grid-template-columns: 1fr 1fr; }
+  .iptvos-ca__fact { padding: 12px 16px; }
+  .iptvos-ca__fact:first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--iptvos-ca-line); }
+  .iptvos-ca__fact:nth-child(2) { border-left: 0; }
+  .iptvos-ca__actions { padding: 0 16px 16px; }
+  .iptvos-ca__actions .iptvos-ca__btn { flex: 1 1 0; }
+  .iptvos-ca__panel { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .iptvos-ca__qr { width: 100%; max-width: 220px; margin: 0 auto; }
+  .iptvos-ca__tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 0; overflow: visible; }
+  .iptvos-ca__tab { justify-content: center; padding: 12px 6px 10px; border-bottom-width: 3px; }
+  .iptvos-ca__tab:only-child { grid-column: 1 / -1; }
+  .iptvos-ca__tab[aria-selected="true"] { background: var(--iptvos-ca-soft-2); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .iptvos-ca--ready .iptvos-ca__btn, .iptvos-ca--ready .iptvos-ca__tab { transition: background-color .15s, color .15s, border-color .15s; }
+}

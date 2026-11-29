@@ -37,11 +37,31 @@ The first public version. Runs on WHMCS 9.0 and 9.1, PHP 8.2 to 8.4.
   panel lines (clients matched by e-mail or made new, a dry run first, 25
   lines per request); the activity, searchable and as CSV; bulk Sync, Resend
   welcome e-mail and Reset password; settings with the admin roles that may
-  fix and import; an admin home widget.
+  fix and import; the admin home widget shows them next to the update
+  notice.
 - **Server Sync:** WHMCS' Sync lists the panel's lines (`ListAccounts`, by
   username).
 - **Open in panel** signs the admin in with a one-time 60-second link when
   the key has `panel:login`.
-- **Client area:** the line's status, package, expiry and connections, the
-  Xtream login, the M3U, M3U Plus and Enigma2 links or the MAG portal, copy
-  buttons and a QR code made inside WHMCS.
+- **Update notices from the panel:** the module reads the version its panel
+  ships from `/api/v1/ping` (at most every 12 hours per server, cached) and
+  shows *"IPTV OS module 1.1.0 is available (you have 1.0.0) – What's new"*
+  on the addon's page, the new dashboard widget, the service tab and a failed
+  Test Connection; optionally one e-mail to the admins per new version. It
+  never contacts iptv-os.com. A panel whose API is older than the module
+  needs gets *"Update your panel first"*.
+- **One-click update with Roll back:** Full Administrators update from the
+  addon's page. The zip comes from the panel and is taken only with the
+  release key's Ed25519 signature and a matching SHA-256; both module
+  folders are backed up, swapped, the addon's tables migrated, and **Roll
+  back** puts the old folders back. Where PHP cannot write the folders or
+  check the signature, the page gives the steps by hand.
+- **Client area:** a summary card with the line's state, package, expiry
+  (days left and a term bar) and connections, Renew, Upgrade or Pay invoice
+  with WHMCS' own pages; device tabs Smart TV / IPTV apps, M3U, Android & iOS
+  and Enigma2, or MAG, with copy buttons, Show / Hide and a QR code made inside
+  WHMCS; a notice instead of the access data while the line is suspended or
+  expired. No Bootstrap class, so it looks the same on Twenty-One, Six and
+  Nexus, light or dark, on a phone too; one small script, no outside request.
+  No IPTV OS name by default: the addon's settings **Client area accent
+  colour** and **Powered by IPTV OS** (off).

@@ -83,6 +83,8 @@ final class World
         Db::$now = null;
         Setting::$values = [];
         $_SESSION = [];
+        $GLOBALS['iptvos_test_localapi_answers'] = [];
+        $GLOBALS['iptvos_test_localapi_answer'] = ['result' => 'success'];
     }
 
     /**

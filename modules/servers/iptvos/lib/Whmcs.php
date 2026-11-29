@@ -61,9 +61,116 @@ final class Whmcs
         }
     }
 
+    /** The newest unpaid invoice of a service, 0 for none. */
+    public static function unpaidInvoiceId(int $serviceId): int
+    {
+        if ($serviceId <= 0 || !class_exists(\WHMCS\Database\Capsule::class)) {
+            return 0;
+        }
+        try {
+            return Value::int(\WHMCS\Database\Capsule::table('tblinvoiceitems')
+                ->join('tblinvoices', 'tblinvoices.id', '=', 'tblinvoiceitems.invoiceid')
+                ->where('tblinvoiceitems.relid', $serviceId)
+                ->where('tblinvoiceitems.type', 'Hosting')
+                ->where('tblinvoices.status', 'Unpaid')
+                ->max('tblinvoices.id'));
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    /** Whether a product has products to upgrade to (tblproduct_upgrade_products). */
+    public static function hasUpgrades(int $productId): bool
+    {
+        if ($productId <= 0 || !class_exists(\WHMCS\Database\Capsule::class)) {
+            return false;
+        }
+        try {
+            return \WHMCS\Database\Capsule::table('tblproduct_upgrade_products')->where('product_id', $productId)->count() > 0;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /** A setting of the addon IPTV OS Manager (tbladdonmodules), "" when unset or not active. */
+    public static function addonSetting(string $name): string
+    {
+        if (!class_exists(\WHMCS\Database\Capsule::class)) {
+            return '';
+        }
+        try {
+            return Value::str(\WHMCS\Database\Capsule::table('tbladdonmodules')
+                ->where('module', 'iptvos')->where('setting', $name)->value('value'));
+        } catch (\Throwable) {
+            return '';
+        }
+    }
+
+    /**
+     * WHMCS' path on its host without the trailing slash ("" at the root,
+     * "/billing" in a folder), from the System URL; null when it is not set.
+     */
+    public static function webRoot(): ?string
+    {
+        $url = self::setting('SystemURL');
+        if ($url === '') {
+            return null;
+        }
+        $path = parse_url($url, PHP_URL_PATH);
+        return rtrim(is_string($path) ? $path : '', '/');
+    }
+
     /** The logged-in WHMCS admin, 0 for none (the client area, the cron). */
     public static function adminId(): int
     {
         return isset($_SESSION) ? Value::int(Value::map($_SESSION)['adminid'] ?? null) : 0;
+    }
+
+    /** Saves a setting of WHMCS (tblconfiguration); false when it cannot. */
+    public static function saveSetting(string $name, string $value): bool
+    {
+        try {
+            if (class_exists(\WHMCS\Config\Setting::class)) {
+                \WHMCS\Config\Setting::setValue($name, $value);
+                return true;
+            }
+        } catch (\Throwable) {
+            // no database: the notice is asked again next time
+        }
+        return false;
+    }
+
+    /** Whether the admin has WHMCS' built-in Full Administrator role (role 1). */
+    public static function isFullAdmin(int $adminId): bool
+    {
+        if ($adminId <= 0 || !class_exists(\WHMCS\Database\Capsule::class)) {
+            return false;
+        }
+        try {
+            return Value::int(\WHMCS\Database\Capsule::table('tbladmins')->where('id', $adminId)->value('roleid')) === 1;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /** The admin session's CSRF token (WHMCS' generate_token), "" outside WHMCS. */
+    public static function token(): string
+    {
+        return function_exists('generate_token') ? Value::str(\generate_token('plain')) : '';
+    }
+
+    /** Whether a form sent the session's token. */
+    public static function tokenOk(mixed $sent): bool
+    {
+        $token = self::token();
+        return $token !== '' && is_string($sent) && hash_equals($token, $sent);
+    }
+
+    /** An entry in WHMCS' activity log (Utilities › Logs › Activity Log). */
+    public static function logActivity(string $message): void
+    {
+        if (function_exists('logActivity')) {
+            \logActivity($message);
+        }
     }
 }

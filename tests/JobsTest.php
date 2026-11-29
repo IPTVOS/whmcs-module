@@ -16,8 +16,6 @@ use IptvOs\Whmcs\Panels;
 use IptvOs\Whmcs\Service;
 use IptvOs\Whmcs\ServiceTab;
 use IptvOs\Whmcs\Settings;
-use IptvOs\Whmcs\Slots;
-use IptvOs\Whmcs\UpdateNotice;
 use IptvOs\Whmcs\WidgetView;
 use PHPUnit\Framework\TestCase;
 use WHMCS\Config\Setting;
@@ -37,7 +35,6 @@ final class JobsTest extends TestCase
 
     protected function tearDown(): void
     {
-        Slots::$update = null;
         World::done();
     }
 
@@ -119,14 +116,8 @@ final class JobsTest extends TestCase
         }
         $this->assertStringNotContainsString('is available', $html);
 
-        Slots::$update = new class implements UpdateNotice {
-            public function available(): ?array
-            {
-                return ['version' => '1.1.0', 'current' => '1.0.0', 'url' => 'addonmodules.php?module=iptvos&page=update'];
-            }
-        };
-        $html = WidgetView::render(Lang::get('en'), ['update' => Slots::update(), 'panels' => [['name' => 'X', 'ok' => false, 'error_code' => 'network', 'credits' => null]]]);
-        $this->assertStringContainsString('IPTV OS module 1.1.0 is available (you have 1.0.0).', $html);
+        $html = WidgetView::render(Lang::get('en'), ['update' => '<p><strong>1.1.0 is out</strong></p>', 'panels' => [['name' => 'X', 'ok' => false, 'error_code' => 'network', 'credits' => null]]]);
+        $this->assertStringContainsString('iptvos-widget__note--update"><i class="fas fa-arrow-circle-up" aria-hidden="true"></i><div><p><strong>1.1.0 is out</strong></p></div>', $html, 'UpdatePage\'s notice');
         $this->assertStringContainsString('Unreachable', $html);
         $this->assertStringContainsString('<small>network</small>', $html);
         $this->assertStringContainsString('No WHMCS server', WidgetView::render(Lang::get('en'), []));
@@ -141,7 +132,9 @@ final class JobsTest extends TestCase
         $w = $hooks[0]();
         $this->assertInstanceOf(\WHMCS\Module\AbstractWidget::class, $w);
         $this->assertSame('IPTV OS', $w->title());
-        $this->assertStringContainsString('iptvos-widget__stats', $w->generateOutput($w->getData()));
+        $data = $w->getData();
+        $this->assertSame('', $data['update'], 'the panel offers no newer module');
+        $this->assertStringContainsString('iptvos-widget__stats', $w->generateOutput($data));
         $_SESSION['adminid'] = 3; // a Support Operator, without Access Control
         $data = $w->getData();
         $this->assertSame(['hidden' => true], $data);

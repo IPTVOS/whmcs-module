@@ -12,13 +12,6 @@ namespace {
      */
     function localAPI(string $command, array $values = [], ?string $adminUser = null): array {}
 
-    /** @param callable $function */
-    function add_hook(string $hookPoint, int $priority, $function): void {}
-
-    function logActivity(string $message, int $userId = 0): void {}
-
-    function generate_token(string $type = 'form'): string {}
-
     /**
      * @param string|array<mixed> $requestString
      * @param string|array<mixed> $responseData
@@ -26,6 +19,13 @@ namespace {
      * @param list<string> $replaceVars
      */
     function logModuleCall(string $module, string $action, $requestString, $responseData, $processedData = '', array $replaceVars = []): void {}
+
+    function logActivity(string $message, int $userId = 0): void {}
+
+    /** "plain": the token itself; "form": a hidden input; "link": "&token=…" */
+    function generate_token(string $type = 'form'): string {}
+
+    function add_hook(string $hookPoint, int $priority, callable $function): void {}
 }
 
 namespace WHMCS {
@@ -34,6 +34,23 @@ namespace WHMCS {
         public static function getInstance(): self {}
 
         public function getVersion(): Version\SemanticVersion {}
+    }
+}
+
+namespace WHMCS\Version {
+    class SemanticVersion
+    {
+        public function getCanonical(): string {}
+    }
+}
+
+namespace WHMCS\Config {
+    class Setting
+    {
+        /** @return string|null */
+        public static function getValue(string $setting) {}
+
+        public static function setValue(string $setting, string $value): mixed {}
     }
 }
 
@@ -51,29 +68,14 @@ namespace WHMCS\Module {
         /** @var bool */
         protected $cache = false;
 
-        /** @return array<string,mixed> */
+        /** @return mixed */
         abstract public function getData();
 
         /**
-         * @param array<string,mixed> $data
+         * @param mixed $data
          * @return string
          */
         abstract public function generateOutput($data);
-    }
-}
-
-namespace WHMCS\Version {
-    class SemanticVersion
-    {
-        public function getCanonical(): string {}
-    }
-}
-
-namespace WHMCS\Config {
-    class Setting
-    {
-        /** @return string|null */
-        public static function getValue(string $setting) {}
     }
 }
 
@@ -99,6 +101,12 @@ namespace Illuminate\Database\Query {
 
         public function count(string $columns = '*'): int {}
 
+        /**
+         * @param list<string>|string $columns
+         * @return \Illuminate\Support\Collection<int,\stdClass>
+         */
+        public function get($columns = ['*']): \Illuminate\Support\Collection {}
+
         /** @param array<string,mixed> $values */
         public function insert(array $values): bool {}
 
@@ -123,10 +131,7 @@ namespace Illuminate\Database\Query {
 
         public function offset(int $value): static {}
 
-        /** @return \Illuminate\Support\Collection<int,object> */
-        public function get(): \Illuminate\Support\Collection {}
-
-        public function first(): ?object {}
+        public function first(): ?\stdClass {}
     }
 }
 

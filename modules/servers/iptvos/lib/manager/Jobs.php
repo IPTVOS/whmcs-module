@@ -69,6 +69,9 @@ final class Cron
         $client ??= static fn (Panel $p): Client => Panels::client($p);
         $l = Lang::get(Whmcs::setting('Language'));
         $out = ['reconciled' => false, 'alerts' => [], 'summary_sent' => false];
+        if (!\WHMCS\Database\Capsule::schema()->hasTable(Mismatches::TABLE)) {
+            return $out; // the addon's tables are not there: activate it again
+        }
         if ($s->get('schedule') === 'daily') {
             $run = Reconciler::runAll($s, $client);
             $out['reconciled'] = true;

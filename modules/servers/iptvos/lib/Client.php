@@ -84,6 +84,44 @@ final class Client
         return $h;
     }
 
+    /**
+     * The client of the WHMCS server in $params (a module call's, or
+     * PanelServer's): its address and key, its calls in WHMCS' module log.
+     *
+     * @param array<string,mixed> $params
+     */
+    public static function forServer(array $params, Lang $lang, int $timeout = 30, int $retries = 2): self
+    {
+        $key = self::serverKey($params);
+        $secure = $params['serversecure'] ?? true;
+        $secure = $secure === true || Value::bool($secure);
+        $base = self::baseUrl(Value::str($params['serverhostname'] ?? null), $secure, Value::str($params['serverport'] ?? null));
+        $log = static function (string $action, string $request, string $response, array $secrets): void {
+            if (function_exists('logModuleCall')) {
+                // the request and answer are masked already; WHMCS masks the rest too
+                $replace = [];
+                foreach ($secrets as $secret) {
+                    if (is_string($secret) && strlen($secret) >= 4) {
+                        $replace[] = $secret;
+                    }
+                }
+                \logModuleCall('iptvos', $action, $request, $response, '', $replace);
+            }
+        };
+        return new self($base, $key, Module::$transport ?? new CurlTransport(), $log, $timeout, $retries, lang: $lang);
+    }
+
+    /**
+     * The API key of a WHMCS server: Access Hash, else Password.
+     *
+     * @param array<string,mixed> $params
+     */
+    public static function serverKey(array $params): string
+    {
+        $key = trim(Value::str($params['serveraccesshash'] ?? null));
+        return $key !== '' ? $key : trim(Value::str($params['serverpassword'] ?? null));
+    }
+
     public function panelUrl(): string
     {
         return $this->base;
@@ -314,28 +352,70 @@ final class Client
             }
             $error = Value::map($data['error'] ?? null);
             $code = isset($error['code']) && is_string($error['code']) ? $error['code'] : '';
-            $msg = isset($error['message']) && is_string($error['message']) ? $error['message'] : '';
             if ($again && (in_array($res->status, self::RETRY_STATUS, true) || $code === 'idempotency_in_progress')) {
                 ($this->sleep)($attempt + 1);
                 continue;
             }
-            if ($code === '') {
-                $code = match (true) {
-                    $res->status === 401 => 'unauthorized',
-                    $res->status === 403 => 'forbidden',
-                    $res->status === 404 => 'not_found',
-                    $res->status === 429 => 'rate_limited',
-                    $res->status >= 500 => 'internal_error',
-                    default => 'http_' . $res->status,
-                };
-            }
-            if ($msg === '') {
-                $msg = $res->status === 404 && $data === null
-                    ? $this->lang->t('api.not_found')
-                    : $this->lang->t('api.http', ['status' => $res->status]);
-            }
-            throw new ApiError($code, $msg, $res->status);
+            throw $this->failure($res->status, $data);
         }
+    }
+
+    /**
+     * The zip of ping's whmcs_module (GET /api/v1/whmcs-module/download). It
+     * is always fetched from this panel's address, never from a URL in an
+     * answer, so the key goes nowhere else. Not retried; the caller checks
+     * the zip (Updater).
+     */
+    public function downloadModule(int $maxBytes = Updater::MAX_ZIP): string
+    {
+        $url = $this->base . '/api/v1/whmcs-module/download';
+        $headers = ['Authorization' => 'Bearer ' . $this->apiKey, 'Accept' => 'application/zip', 'User-Agent' => 'IPTVOS-WHMCS/' . Module::VERSION];
+        $secrets = [$this->apiKey];
+        try {
+            $res = $this->transport->send('GET', $url, $headers, null, max($this->timeout, 60));
+        } catch (TransportError $e) {
+            $this->logCall('module-download', 'GET ' . $url, 'no answer: ' . $e->getMessage(), $secrets);
+            throw new ApiError('network', $this->lang->t('api.no_answer', ['error' => $e->getMessage()]));
+        }
+        $ok = $res->status === 200;
+        $this->logCall('module-download', 'GET ' . $url, 'HTTP ' . $res->status . "\n\n" . ($ok ? strlen($res->body) . ' bytes' : $res->body), $secrets);
+        if (!$ok) {
+            $raw = json_decode($res->body, true);
+            throw $this->failure($res->status, is_array($raw) ? Value::map($raw) : null);
+        }
+        if (strlen($res->body) > $maxBytes) {
+            throw new ApiError('too_large', $this->lang->t('api.too_large', ['max' => intdiv($maxBytes, 1 << 20)]), $res->status);
+        }
+        return $res->body;
+    }
+
+    /**
+     * The error of an answer that is not 2xx: the panel's code and message,
+     * else one from the status.
+     *
+     * @param array<string,mixed>|null $data
+     */
+    private function failure(int $status, ?array $data): ApiError
+    {
+        $error = Value::map($data['error'] ?? null);
+        $code = isset($error['code']) && is_string($error['code']) ? $error['code'] : '';
+        $msg = isset($error['message']) && is_string($error['message']) ? $error['message'] : '';
+        if ($code === '') {
+            $code = match (true) {
+                $status === 401 => 'unauthorized',
+                $status === 403 => 'forbidden',
+                $status === 404 => 'not_found',
+                $status === 429 => 'rate_limited',
+                $status >= 500 => 'internal_error',
+                default => 'http_' . $status,
+            };
+        }
+        if ($msg === '') {
+            $msg = $status === 404 && $data === null
+                ? $this->lang->t('api.not_found')
+                : $this->lang->t('api.http', ['status' => $status]);
+        }
+        return new ApiError($code, $msg, $status);
     }
 
     /** @param list<string> $secrets */

@@ -14,10 +14,17 @@ require_once __DIR__ . '/Service.php';
 require_once __DIR__ . '/Client.php';
 require_once __DIR__ . '/Qr.php';
 require_once __DIR__ . '/Provisioner.php';
+require_once __DIR__ . '/ClientView.php';
 require_once __DIR__ . '/WhmcsStore.php';
 require_once __DIR__ . '/Activity.php';
 require_once __DIR__ . '/Migrations.php';
 require_once __DIR__ . '/ModuleCall.php';
+require_once __DIR__ . '/ReleaseKey.php';
+require_once __DIR__ . '/Signature.php';
+require_once __DIR__ . '/Zip.php';
+require_once __DIR__ . '/Update.php';
+require_once __DIR__ . '/Updater.php';
+require_once __DIR__ . '/UpdatePage.php';
 // the addon's management (IPTV OS Manager)
 require_once __DIR__ . '/manager/Base.php';
 require_once __DIR__ . '/manager/Panels.php';

@@ -1,7 +1,7 @@
 <?php
 // The admin home widget (hook AdminHomeWidgets, modules/addons/iptvos/hooks.php):
 // credits per panel, open mismatches, failed calls today, the last error and
-// the update notice. Its data comes from what the addon keeps (the panels'
+// the update notice (UpdatePage's, when there is a newer module). Its data comes from what the addon keeps (the panels'
 // health is checked again after Health::MAX_AGE), so the home page stays fast.
 
 declare(strict_types=1);
@@ -48,7 +48,7 @@ final class WidgetView
                 'at' => Value::str($last['created_at'] ?? null), 'code' => Value::str($last['error_code'] ?? null), 'action' => Value::str($last['action'] ?? null),
                 'service' => Value::int($last['service_id'] ?? null), 'panel' => $names[Value::int($last['server_id'] ?? null)] ?? '',
             ],
-            'update' => Slots::update(),
+            'update' => '', // the update notice's HTML (UpdatePage::widget), filled by hooks.php
         ];
     }
 
@@ -56,11 +56,9 @@ final class WidgetView
     public static function render(Lang $l, array $d, string $link = 'addonmodules.php?module=iptvos'): string
     {
         $out = '<link rel="stylesheet" href="../modules/addons/iptvos/assets/iptvos-admin.css?v=' . Html::e(Module::VERSION) . '"><div class="iptvos-widget">';
-        $u = Value::map($d['update'] ?? null);
-        if ($u !== []) {
-            $out .= '<div class="iptvos-widget__note iptvos-widget__note--update"><i class="fas fa-arrow-circle-up" aria-hidden="true"></i><div>'
-                . Html::e($l->t('mgr.update_available', ['version' => Value::str($u['version'] ?? null), 'current' => Value::str($u['current'] ?? null)]))
-                . ' <a href="' . Html::e(Value::str($u['url'] ?? null)) . '">' . Html::e($l->t('mgr.update_open')) . '</a></div></div>';
+        $update = Value::str($d['update'] ?? null);
+        if ($update !== '') {
+            $out .= '<div class="iptvos-widget__note iptvos-widget__note--update"><i class="fas fa-arrow-circle-up" aria-hidden="true"></i><div>' . $update . '</div></div>';
         }
         $open = Value::int($d['open'] ?? null);
         $failed = Value::int($d['failed_today'] ?? null);

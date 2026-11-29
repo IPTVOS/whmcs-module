@@ -9,6 +9,7 @@ use IptvOs\Whmcs\DbActivityLog;
 use IptvOs\Whmcs\Migrations;
 use IptvOs\Whmcs\Module;
 use IptvOs\Whmcs\Settings;
+use IptvOs\Whmcs\Updates;
 use IptvOs\Whmcs\Whmcs;
 use PHPUnit\Framework\TestCase;
 use WHMCS\Config\Setting;
@@ -228,6 +229,48 @@ final class ModuleTest extends TestCase
         $this->assertSame('Caja MAG', $opts['kind']['Options']['mag']);
         $_SESSION = ['Language' => 'french'];
         $this->assertSame(['Réinitialiser le mot de passe' => 'ResetPassword'], iptvos_ClientAreaCustomButtonArray());
+    }
+
+    public function testTestConnectionRecordsTheModuleUpdate(): void
+    {
+        $this->panel->on('GET /ping', 200, ['api_version' => 1, 'scopes' => ['lines:read', 'lines:write', 'packages:read'], 'whmcs_module' => UpdatesTest::module('9.0.0')]);
+        $this->assertTrue(iptvos_TestConnection($this->params(['serverid' => 3]))['success']);
+        $this->assertSame('9.0.0', (new Updates())->available()?->release->version);
+    }
+
+    public function testTestConnectionUpdateYourPanelFirst(): void
+    {
+        $this->panel->on('GET /ping', 200, ['api_version' => 0, 'scopes' => []]);
+        $r = iptvos_TestConnection($this->params(['serverid' => 3]));
+        $this->assertFalse($r['success']);
+        $this->assertSame('Update your panel first: it speaks API v0, this module needs v1. Or use the module the panel offers (Account › API keys › WHMCS module).', $r['error']);
+    }
+
+    public function testAFailedTestConnectionCarriesTheUpdateNote(): void
+    {
+        $this->panel->on('GET /ping', 200, ['api_version' => 1, 'scopes' => ['lines:read', 'lines:write'], 'whmcs_module' => UpdatesTest::module('9.0.0')]);
+        $r = iptvos_TestConnection($this->params(['serverid' => 3]));
+        $this->assertFalse($r['success']);
+        $this->assertStringStartsWith('The API key lacks the scopes packages:read.', $r['error']);
+        $this->assertStringEndsWith(' – IPTV OS module 9.0.0 is available (you have ' . Module::VERSION . '). What\'s new', $r['error'], 'the note as plain text');
+    }
+
+    public function testAdminTabWithTheModuleUpdate(): void
+    {
+        $p = $this->params(['serverid' => 3]);
+        $p['model']->serviceProperties->save(['Line ID' => '42']);
+        $this->panel->on('GET /lines/42', 200, line(42))->on('GET /ping', 200, ['api_version' => 1, 'whmcs_module' => UpdatesTest::module('9.0.0')]);
+        $f = iptvos_AdminServicesTabFields($p);
+        $this->assertStringContainsString('IPTV OS module 9.0.0 is available', $f['Module update'] ?? '');
+        $this->assertStringContainsString('href="addonmodules.php?module=iptvos"', $f['Module update'] ?? '');
+        $this->assertSame('v1', $f['Panel API']);
+        // a panel below the module's lowest API version
+        $this->panel = new FakePanel();
+        Module::$transport = $this->panel->on('GET /lines/42', 200, line(42))->on('GET /ping', 200, ['api_version' => 0]);
+        Setting::$values = [];
+        $f = iptvos_AdminServicesTabFields($p);
+        $this->assertStringContainsString('Update your panel first', $f['Panel API']);
+        $this->assertArrayNotHasKey('Module update', $f);
     }
 
     public function testAdminTab(): void

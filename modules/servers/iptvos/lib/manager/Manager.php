@@ -2,8 +2,9 @@
 // The addon's pages (Addons › IPTV OS Manager): Dashboard, Reconciliation,
 // Import, Activity and Settings, and their actions. handle() takes the
 // request and answers a Page – HTML, a redirect or a download – so it runs
-// without WHMCS in the tests; iptvos_output sends it. Every POST needs the
-// CSRF token and the admin's role; reads need WHMCS' Access Control.
+// without WHMCS in the tests; iptvos_output sends it. WHMCS lets only the
+// roles of the addon's Access Control onto the page; every POST also needs
+// the CSRF token and the role the addon's settings give the action.
 
 declare(strict_types=1);
 
@@ -21,31 +22,11 @@ final class Page
     }
 }
 
-/**
- * Where later parts of the addon plug in: the update notice (banner, widget)
- * and more tabs (the setup wizard, the update page).
- */
-interface UpdateNotice
-{
-    /** @return array{version:string,current:string,url:string}|null a newer module, null = none */
-    public function available(): ?array;
-}
-
+/** Where later parts of the addon plug in: more tabs (the setup wizard). */
 final class Slots
 {
-    public static ?UpdateNotice $update = null;
     /** @var array<string,array{label:string,icon:string,render:callable(Manager,array<string,mixed>):string,after:string}> page → tab */
     public static array $tabs = [];
-
-    /** @return array{version:string,current:string,url:string}|null */
-    public static function update(): ?array
-    {
-        try {
-            return self::$update?->available();
-        } catch (\Throwable) {
-            return null;
-        }
-    }
 }
 
 final class Manager
@@ -69,6 +50,8 @@ final class Manager
         ?Lang $lang = null,
         ?callable $client = null,
         ?ManagerSettings $settings = null,
+        /** The update notice (UpdatePage::handle), between the header and the tabs. */
+        private string $banner = '',
     ) {
         $this->l = $lang ?? Lang::forAdmin();
         $this->s = $settings ?? ManagerSettings::load();
@@ -92,9 +75,6 @@ final class Manager
      */
     public function handle(array $get, array $post, string $method = 'GET'): Page
     {
-        if (!Roles::canSee($this->role)) {
-            return new Page('<div class="alert alert-danger">' . Html::e($this->l->t('mgr.no_access')) . '</div>');
-        }
         $page = Value::str($get['page'] ?? null, 'dashboard');
         if (!in_array($page, self::PAGES, true) && !isset(Slots::$tabs[$page])) {
             $page = 'dashboard';
@@ -357,12 +337,7 @@ final class Manager
             . '<div class="iptvos-admin"><div class="iptvos-header">' . $mark . '<div><h1 class="iptvos-header__title">' . Html::e($l->t('addon.name')) . '</h1>'
             . '<div class="iptvos-header__version">' . Html::e($l->t('mgr.header_version', ['version' => Module::VERSION, 'n' => $panels])) . '</div></div>'
             . '<div class="iptvos-header__aside"><a class="btn btn-default btn-sm" href="https://docs.iptv-os.com/" target="_blank" rel="noopener noreferrer"><i class="fas fa-book"></i> ' . Html::e($l->t('mgr.docs')) . '</a></div></div>';
-        $u = Slots::update();
-        if ($u !== null) {
-            $out .= '<div class="iptvos-banner" role="status"><i class="fas fa-arrow-circle-up" aria-hidden="true"></i><div class="iptvos-banner__text"><strong>'
-                . Html::e($l->t('mgr.update_available', ['version' => $u['version'], 'current' => $u['current']])) . '</strong></div>'
-                . '<div class="iptvos-banner__actions"><a class="btn btn-primary btn-sm" href="' . Html::e($u['url']) . '">' . Html::e($l->t('mgr.update_open')) . '</a></div></div>';
-        }
+        $out .= $this->banner;
         $tabs = [];
         foreach (self::PAGES as $p) {
             $tabs[$p] = [$l->t('mgr.tab_' . $p), self::ICONS[$p]];

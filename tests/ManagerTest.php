@@ -14,7 +14,6 @@ use IptvOs\Whmcs\Mismatch;
 use IptvOs\Whmcs\Mismatches;
 use IptvOs\Whmcs\Page;
 use IptvOs\Whmcs\Slots;
-use IptvOs\Whmcs\UpdateNotice;
 use PHPUnit\Framework\TestCase;
 use WHMCS\Database\Capsule;
 
@@ -33,7 +32,6 @@ final class ManagerTest extends TestCase
 
     protected function tearDown(): void
     {
-        Slots::$update = null;
         Slots::$tabs = [];
         World::done();
     }
@@ -173,7 +171,6 @@ final class ManagerTest extends TestCase
         $this->assertStringContainsString('Only Full Administrators can change these settings.', $settings);
         $this->assertStringContainsString(' disabled', $settings);
         $this->assertStringNotContainsString('<form', $settings);
-        $this->assertStringContainsString('may not see IPTV OS Manager', $this->manager(3)->handle([], [])->html, 'a Support Operator has no Access Control');
         foreach (['run', 'fix:1', 'review_selected', 'bulk', 'sso', 'test'] as $do) {
             $this->post(['do' => $do], [], 2);
             $this->assertSame('danger: Your admin role may not run fixes and bulk actions (IPTV OS Manager › Settings).', $this->flash(), $do);
@@ -423,27 +420,15 @@ final class ManagerTest extends TestCase
         $this->assertSame('warning: Saved, except: Username of new lines', $this->flash());
     }
 
-    public function testSlots(): void
+    public function testBannerAndMoreTabs(): void
     {
-        Slots::$update = new class implements UpdateNotice {
-            public function available(): ?array
-            {
-                return ['version' => '1.1.0', 'current' => '1.0.0', 'url' => 'addonmodules.php?module=iptvos&page=update'];
-            }
-        };
-        Slots::$tabs['update'] = ['label' => 'Update', 'icon' => 'cloud-download-alt', 'after' => 'settings', 'render' => static fn (Manager $m, array $get): string => '<p>the update page</p>'];
-        $html = $this->get();
-        $this->assertStringContainsString('IPTV OS module 1.1.0 is available (you have 1.0.0).', $html);
-        $this->assertStringContainsString('page=update"><i class="fas fa-cloud-download-alt"></i>Update</a>', $html);
-        $this->assertStringContainsString('<p>the update page</p>', $this->get(['page' => 'update']));
+        Slots::$tabs['setup'] = ['label' => 'Setup', 'icon' => 'magic', 'after' => 'dashboard', 'render' => static fn (Manager $m, array $get): string => '<p>the wizard</p>'];
+        $m = new Manager(self::LINK, 1, Lang::get('en'), banner: '<div class="alert alert-info iptvos-update">1.1.0</div>');
+        $html = $m->handle([], [])->html;
+        $this->assertLessThan(strpos($html, 'nav-tabs'), strpos($html, 'iptvos-update'), 'the update notice between the header and the tabs');
+        $this->assertStringContainsString('page=dashboard"><i class="fas fa-tachometer-alt"></i>Dashboard</a></li><li><a href="addonmodules.php?module=iptvos&amp;page=setup"><i class="fas fa-magic"></i>Setup</a>', $html);
+        $this->assertStringContainsString('<p>the wizard</p>', $m->handle(['page' => 'setup'], [])->html);
         $this->assertStringContainsString('Panels reachable', $this->get(['page' => 'nope']), 'an unknown page is the dashboard');
-        Slots::$update = new class implements UpdateNotice {
-            public function available(): ?array
-            {
-                throw new \RuntimeException('broken');
-            }
-        };
-        $this->assertNull(Slots::update(), 'a broken notice never breaks the pages');
     }
 
     public function testGermanPages(): void

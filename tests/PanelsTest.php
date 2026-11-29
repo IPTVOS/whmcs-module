@@ -181,7 +181,7 @@ final class PanelsTest extends TestCase
         $this->assertTrue(Csrf::valid(['iptvos_csrf' => $t]));
         $this->assertFalse(Csrf::valid(['iptvos_csrf' => strrev($t)]));
         $this->assertFalse(Csrf::valid([]));
-        $this->assertSame('<input type="hidden" name="iptvos_csrf" value="' . $t . '"><input type="hidden" name="token" value="whmcs-token">', Csrf::fields());
+        $this->assertSame('<input type="hidden" name="iptvos_csrf" value="' . $t . '"><input type="hidden" name="token" value="tok3n">', Csrf::fields());
         unset($_SESSION);
         $this->assertFalse(Csrf::valid(['iptvos_csrf' => $t]));
         $this->assertSame(64, strlen(Csrf::token()));

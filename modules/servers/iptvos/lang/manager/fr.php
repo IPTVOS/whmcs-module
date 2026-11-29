@@ -10,8 +10,6 @@ return [
     'mgr.tab_import' => 'Import',
     'mgr.tab_activity' => 'Activité',
     'mgr.tab_settings' => 'Réglages',
-    'mgr.update_available' => 'Le module IPTV OS {version} est disponible (installé : {current}).',
-    'mgr.update_open' => 'Mettre à jour',
     'mgr.no_access' => 'Votre rôle d\'administrateur ne peut pas voir IPTV OS Manager (System Settings › Addon Modules › IPTV OS Manager › Access Control).',
     'mgr.csrf' => 'Le formulaire a expiré. Rouvrez la page et refaites l\'action.',
     'mgr.unknown_action' => 'Action inconnue.',

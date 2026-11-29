@@ -10,8 +10,6 @@ return [
     'mgr.tab_import' => 'İçe aktarma',
     'mgr.tab_activity' => 'Etkinlik',
     'mgr.tab_settings' => 'Ayarlar',
-    'mgr.update_available' => 'IPTV OS modülü {version} çıktı (sizdeki: {current}).',
-    'mgr.update_open' => 'Güncelle',
     'mgr.no_access' => 'Yönetici rolünüz IPTV OS Manager\'ı göremez (System Settings › Addon Modules › IPTV OS Manager › Access Control).',
     'mgr.csrf' => 'Formun süresi doldu. Sayfayı yeniden açıp işlemi tekrarlayın.',
     'mgr.unknown_action' => 'Bilinmeyen işlem.',
