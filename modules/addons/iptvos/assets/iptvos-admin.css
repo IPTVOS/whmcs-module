@@ -197,9 +197,11 @@
 .iptvos-widget__note--error .fas { color: var(--iptvos-danger); }
 .iptvos-widget__foot { display: flex; justify-content: space-between; padding: var(--iptvos-s2) var(--iptvos-s4); font-size: var(--iptvos-fs-sm); }
 
-/* ---- Added with the pages (IPT-407) ----------------------------------- */
+/* ---- Added with the pages (IPT-407) and the setup wizard (IPT-406) ---- */
 .iptvos-admin .iptvos-inline { display: inline-block; margin: 0; }
 .iptvos-admin .iptvos-inline .form-control { display: inline-block; width: 220px; }
 .iptvos-admin .iptvos-filters > div { min-width: 0; }
 .iptvos-admin .iptvos-filters label.iptvos-sub { margin-bottom: 2px; }
+.iptvos-admin .iptvos-scope--missing { border-color: #f1aeaa; background: var(--iptvos-danger-soft); color: var(--iptvos-danger); }
+.iptvos-admin .iptvos-wizard__footer form { margin: 0; }
 .iptvos-admin tr.iptvos-muted td { color: var(--iptvos-muted); }

@@ -17,6 +17,13 @@ The first public version. Runs on WHMCS 9.0 and 9.1, PHP 8.2 to 8.4.
   Sync from panel (admin) and Reset password (client). Every write carries an
   `Idempotency-Key`, a renewal is keyed to its paid invoice, so a retry never
   charges twice.
+- **Setup wizard** (IPTV OS Manager › Setup): connect the panel (ping, the
+  key's scopes, the allow-list check), the server and server group, the
+  products from the panel's packages (hidden until Publish, prices only
+  suggested), the Line ID and MAC address fields, the welcome e-mail "IPTV
+  access details" in five languages with the module's merge fields, who bills
+  (the panel, or WHMCS through the storefront's order links) and a checklist
+  with a test order. Every step shows its plan first and can run again.
 - **Version checks:** the addon refuses to activate and Test Connection fails,
   with the reason, below WHMCS 9.0 or PHP 8.2.
 - **Languages:** the client area, the admin's service tab, the product's

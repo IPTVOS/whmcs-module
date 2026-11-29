@@ -117,8 +117,8 @@ final class Lang
     {
         if (!isset(self::$files[$code])) {
             $strings = [];
-            // the modules' texts, then IPTV OS Manager's pages (lang/manager/)
-            foreach (['/lang/', '/lang/manager/'] as $dir) {
+            // the modules' texts, then IPTV OS Manager's pages (lang/manager/) and the setup wizard's (lang/setup/)
+            foreach (['/lang/', '/lang/manager/', '/lang/setup/'] as $dir) {
                 $path = dirname(__DIR__) . $dir . $code . '.php';
                 $raw = in_array($code, self::CODES, true) && is_file($path) ? require $path : [];
                 foreach (Value::map($raw) as $k => $v) {

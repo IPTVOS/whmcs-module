@@ -48,10 +48,63 @@ licence. The module never contacts anyone but your panel.
      than the module needs.
 4. Create a product (type *Other*), then **Module Settings**: choose IPTV OS
    and the server group.
+   (Or let the setup wizard do steps 3 and 4, see *Setup wizard*.)
 5. Optional, recommended: **System Settings › Addon Modules › IPTV OS
    Manager › Activate**, then **Configure** to choose the admin roles that
    may open it (Access Control). Activating makes the addon's tables; it
    checks the WHMCS and PHP versions first.
+
+## Setup wizard
+
+**Addons › IPTV OS Manager** opens the setup on its own while WHMCS has no
+IPTV OS server yet; later it is **Run the setup** on the addon's page
+(`page=setup`). It does steps 3 and 4 above and more, one page each, and
+lists what it will create, update or keep before it does it. Every step looks
+first and updates instead of adding, so it can run again at any time; a
+second panel is a second run (its own server in the same group). Only a Full
+Administrator can change anything; every form carries a CSRF token.
+
+1. **Connect:** the panel's address and an API key, then `GET /api/v1/ping`:
+   the account, role, credits, API version and the key's scopes in plain
+   words. A scope the module does not need (`account:read`, `account:admin`)
+   gets a warning, a missing one stops here. It shows the address the panel
+   saw this WHMCS server call from and checks it against the key's allow-list
+   (`client_ip`, `allowed_ips` of the ping). Nothing is saved yet; the key
+   waits in the admin's session, encrypted by WHMCS.
+2. **Server:** the server "IPTV OS – <host>" (the key in its encrypted
+   Password; an old Access Hash is emptied, it would win) and the server group
+   "IPTV OS" (least full first).
+3. **Products:** the panel's packages with duration, connections and credits.
+   Tick what to sell: one product per package (billed in the cycle of its
+   duration; other durations one-time; trials free) or one product with a
+   package per billing cycle. New products are **hidden**, in the product
+   group "IPTV", type Other, created on payment, with the price suggested as
+   credits × your factor in WHMCS' default currency. A product of an earlier
+   run keeps its name, price and visibility and only gets the package, type
+   and server group. Each gets the admin-only field **Line ID**, MAG products
+   **MAC address** (required at the order).
+4. **E-mails:** the product e-mail template **IPTV access details** in
+   English, German, Turkish, French and Spanish (a language WHMCS already has
+   stays as edited), set as the welcome e-mail of the wizard's products that
+   have none. Its merge fields from the module (`hooks.php`, EmailPreSend):
+   `{$iptv_server}`, `{$iptv_line_type}` (line/mag), `{$iptv_m3u}` and
+   `{$iptv_portal}`; the login is WHMCS' `{$service_username}` and
+   `{$service_password}`. The text leaves out the password, the playlist and
+   the portal (they hold the login): the client area shows them.
+5. **Billing:** who bills the customers – **My panel** (the storefront stays
+   as it is) or **WHMCS**: `PUT /api/v1/storefront/external-urls` makes the
+   storefront sell through WHMCS, with each sold package's order link
+   (`cart.php?a=add&pid=…`, with `&billingcycle=` for a per-cycle product;
+   other packages keep theirs), WHMCS' client area for renewals and the
+   customers' panel sign-in read-only or off. Needs the key scope
+   `storefront:write` and an https System URL.
+6. **Checklist:** each step's state, a **test order** (a line on a free trial
+   package, deleted again at once; off without one) and **Publish**, which
+   makes the wizard's products and their group visible: until then nothing is
+   on sale.
+
+What the wizard changed is in WHMCS' admin activity log ("IPTV OS Manager
+setup: …"); its panel calls are in the module log as `setup-…`.
 
 ## Module Settings of a product
 

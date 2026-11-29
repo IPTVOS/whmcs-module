@@ -64,6 +64,34 @@ namespace WHMCS {
     }
 }
 
+namespace WHMCS\Module {
+
+    abstract class AbstractWidget
+    {
+        /** @var string */
+        protected $title = '';
+        /** @var string */
+        protected $description = '';
+        /** @var int */
+        protected $weight = 100;
+        /** @var int */
+        protected $columns = 1;
+        /** @var bool */
+        protected $cache = false;
+
+        /** @return mixed */
+        abstract public function getData();
+
+        /** @param mixed $data */
+        abstract public function generateOutput($data);
+
+        public function title(): string
+        {
+            return $this->title;
+        }
+    }
+}
+
 namespace WHMCS\Version {
 
     final class SemanticVersion
@@ -94,34 +122,6 @@ namespace WHMCS\Config {
         public static function setValue(string $name, string $value): void
         {
             self::$values[$name] = $value;
-        }
-    }
-}
-
-namespace WHMCS\Module {
-
-    abstract class AbstractWidget
-    {
-        /** @var string */
-        protected $title = '';
-        /** @var string */
-        protected $description = '';
-        /** @var int */
-        protected $weight = 100;
-        /** @var int */
-        protected $columns = 1;
-        /** @var bool */
-        protected $cache = false;
-
-        /** @return mixed */
-        abstract public function getData();
-
-        /** @param mixed $data */
-        abstract public function generateOutput($data);
-
-        public function title(): string
-        {
-            return $this->title;
         }
     }
 }

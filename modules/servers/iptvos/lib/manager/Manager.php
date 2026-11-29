@@ -339,7 +339,8 @@ final class Manager
         $out = '<link rel="stylesheet" href="../modules/addons/iptvos/assets/iptvos-admin.css?v=' . Html::e(Module::VERSION) . '">'
             . '<div class="iptvos-admin"><div class="iptvos-header">' . $mark . '<div><h1 class="iptvos-header__title">' . Html::e($l->t('addon.name')) . '</h1>'
             . '<div class="iptvos-header__version">' . Html::e($l->t('mgr.header_version', ['version' => Module::VERSION, 'n' => $panels])) . '</div></div>'
-            . '<div class="iptvos-header__aside"><a class="btn btn-default btn-sm" href="https://docs.iptv-os.com/" target="_blank" rel="noopener noreferrer"><i class="fas fa-book"></i> ' . Html::e($l->t('mgr.docs')) . '</a></div></div>';
+            . '<div class="iptvos-header__aside"><a class="btn btn-default btn-sm" href="' . Html::e(Html::link($this->link, ['page' => 'setup'])) . '"><i class="fas fa-magic"></i> ' . Html::e($l->t('setup.open')) . '</a>'
+            . '<a class="btn btn-default btn-sm" href="https://docs.iptv-os.com/" target="_blank" rel="noopener noreferrer"><i class="fas fa-book"></i> ' . Html::e($l->t('mgr.docs')) . '</a></div></div>';
         $out .= $this->banner;
         $tabs = [];
         foreach (self::PAGES as $p) {

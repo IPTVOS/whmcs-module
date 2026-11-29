@@ -24,6 +24,8 @@ $GLOBALS['iptvos_test_localapi_answers'] = [];
 $GLOBALS['iptvos_test_localapi'] = [];
 /** @var array<string,mixed> what localAPI answers */
 $GLOBALS['iptvos_test_localapi_answer'] = ['result' => 'success'];
+/** @var array<string,list<array<string,mixed>>> what localAPI answers per command, in order (the last one repeats) */
+$GLOBALS['iptvos_test_localapi_answers'] = [];
 
 function logModuleCall(string $module, string $action, mixed $request, mixed $response, mixed $processed = '', array $replace = []): void
 {
@@ -64,3 +66,4 @@ function logActivity(string $message, int $userId = 0): void
 }
 
 require __DIR__ . '/../modules/addons/iptvos/hooks.php';
+require __DIR__ . '/../modules/servers/iptvos/hooks.php';

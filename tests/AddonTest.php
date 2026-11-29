@@ -85,7 +85,8 @@ final class AddonTest extends TestCase
         ob_start();
         iptvos_output(['modulelink' => 'addonmodules.php?module=iptvos']);
         $html = (string) ob_get_clean();
-        $this->assertStringContainsString('Panels reachable', $html, 'the dashboard');
+        $this->assertStringContainsString('Panels reachable', $html, 'World has servers: the dashboard, not the setup wizard');
+        $this->assertStringContainsString('href="addonmodules.php?module=iptvos&amp;page=setup"', $html, 'the wizard stays one click away');
         $this->assertStringNotContainsString('alert-danger', $html);
         $this->assertStringContainsString('<td>' . Module::VERSION . '</td>', $html, 'the status table below every page');
 
