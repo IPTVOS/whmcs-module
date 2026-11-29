@@ -232,6 +232,7 @@ return [
     'mgr.st_sso_hint' => 'Meldet Sie mit einem Einmal-Link, der 60 Sekunden gilt, im Panel an.',
     'mgr.st_sso_scope' => 'Für einen Einmal-Anmeldelink braucht der API-Schlüssel des Servers die Berechtigung panel:login.',
     'mgr.sso_no_service' => 'Der Service gehört nicht zum IPTV-OS-Modul.',
+    'mgr.sso_no_line' => 'Service #{service} hat keine Line im Panel.',
     'mgr.sso_failed' => '„Im Panel öffnen“ für Service #{service} fehlgeschlagen: {error}',
     'mgr.w_open' => 'offene Abweichungen',
     'mgr.w_failed' => 'fehlgeschlagene Aufrufe heute',

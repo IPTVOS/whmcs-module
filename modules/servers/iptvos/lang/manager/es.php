@@ -232,6 +232,7 @@ return [
     'mgr.st_sso_hint' => 'Le inicia sesión en el panel con un enlace de un solo uso válido 60 segundos.',
     'mgr.st_sso_scope' => 'Para un enlace de inicio de sesión de un solo uso, dé a la clave API del servidor el permiso panel:login.',
     'mgr.sso_no_service' => 'El servicio no pertenece al módulo IPTV OS.',
+    'mgr.sso_no_line' => 'El servicio #{service} no tiene línea en el panel.',
     'mgr.sso_failed' => '«Abrir en el panel» falló para el servicio #{service}: {error}',
     'mgr.w_open' => 'diferencias abiertas',
     'mgr.w_failed' => 'llamadas fallidas hoy',

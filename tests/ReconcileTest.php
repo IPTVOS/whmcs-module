@@ -245,7 +245,10 @@ final class ReconcileTest extends TestCase
         $this->assertTrue(Reconciler::run($p, Panels::client($p), ManagerSettings::load())['ok'], 'an older panel answers 404: no charge check, the rest works');
         $this->assertSame(['all' => 1, 'status' => 1], Mismatches::counts());
 
-        $this->panel->fail('GET /lines/panel-orders', 'internal_error', 'boom', 500);
+        $this->panel->fail('GET /lines/panel-orders', 'bad_request', 'invalid line id', 400)->fail('GET /lines/panel-orders', 'internal_error', 'boom', 500);
+        $this->assertTrue(Reconciler::run($p, Panels::client($p, retries: 0), ManagerSettings::load())['ok'], 'there it is GET /lines/{id}: 400, the rest works');
+        $this->assertSame(['all' => 1, 'status' => 1], Mismatches::counts());
+
         $r = Reconciler::run($p, Panels::client($p, retries: 0), ManagerSettings::load());
         $this->assertFalse($r['ok']);
         $this->assertSame('boom. [internal_error]', $r['error']);

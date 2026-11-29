@@ -320,6 +320,10 @@ final class ManagerTest extends TestCase
         $p = $this->post(['do' => 'sso', 'service' => '501']);
         $this->assertSame('addonmodules.php?module=iptvos&page=reconcile', $p->redirect);
         $this->assertSame('danger: Open in panel for service #501 failed: For a one-time sign-in link, give the server\'s API key the scope panel:login.', $this->flash());
+        \IptvOs\Whmcs\Module::$transport = (new FakePanel())->on('GET /lines', 200, ['lines' => [], 'next_after' => null]);
+        $p = $this->post(['do' => 'sso', 'service' => '502']);
+        $this->assertSame('addonmodules.php?module=iptvos&page=reconcile', $p->redirect);
+        $this->assertSame('danger: Service #502 has no line on the panel.', $this->flash());
         $this->post(['do' => 'sso', 'service' => '999']);
         $this->assertSame('danger: The service is not one of the IPTV OS module.', $this->flash());
     }

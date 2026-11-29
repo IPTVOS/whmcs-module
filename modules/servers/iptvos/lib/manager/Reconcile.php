@@ -333,9 +333,10 @@ final class Reconciler
             try {
                 $orders = $c->panelOrders();
             } catch (ApiError $e) {
-                // a panel before the endpoint: no charge check, the rest works
+                // a panel before the endpoint: no charge check, the rest works;
+                // there GET /lines/panel-orders is GET /lines/{id} and answers 400 "invalid line id"
                 $orders = [];
-                if (!in_array($e->errorCode, ['not_found', 'scope_missing'], true)) {
+                if (!in_array($e->errorCode, ['not_found', 'bad_request', 'scope_missing'], true)) {
                     throw $e;
                 }
             }

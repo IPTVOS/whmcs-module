@@ -247,6 +247,9 @@ final class Manager
             if ($line <= 0) {
                 $line = Value::int($c->findLines('external_ref', (string) $s->id)[0]['id'] ?? null);
             }
+            if ($line <= 0) {
+                return $this->back('reconcile', 'danger', $l->t('mgr.sso_no_line', ['service' => $s->id]));
+            }
             $link = $c->sso($line);
         } catch (ApiError $e) {
             return $this->back('reconcile', 'danger', $l->t('mgr.sso_failed', ['service' => $s->id, 'error' => $e->errorCode === 'scope_missing' ? $l->t('mgr.st_sso_scope') : $e->forWhmcs()]));

@@ -232,6 +232,7 @@ return [
     'mgr.st_sso_hint' => 'Signs you in to the panel with a one-time link that is valid for 60 seconds.',
     'mgr.st_sso_scope' => 'For a one-time sign-in link, give the server\'s API key the scope panel:login.',
     'mgr.sso_no_service' => 'The service is not one of the IPTV OS module.',
+    'mgr.sso_no_line' => 'Service #{service} has no line on the panel.',
     'mgr.sso_failed' => 'Open in panel for service #{service} failed: {error}',
     'mgr.w_open' => 'open mismatches',
     'mgr.w_failed' => 'failed calls today',

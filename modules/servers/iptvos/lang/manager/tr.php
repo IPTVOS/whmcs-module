@@ -232,6 +232,7 @@ return [
     'mgr.st_sso_hint' => '60 saniye geçerli tek kullanımlık bir bağlantıyla panele giriş yapar.',
     'mgr.st_sso_scope' => 'Tek kullanımlık giriş bağlantısı için sunucunun API anahtarına panel:login yetkisini verin.',
     'mgr.sso_no_service' => 'Bu hizmet IPTV OS modülüne ait değil.',
+    'mgr.sso_no_line' => 'Hizmet #{service} için panelde hat yok.',
     'mgr.sso_failed' => 'Hizmet #{service} için "Panelde aç" başarısız: {error}',
     'mgr.w_open' => 'açık uyumsuzluk',
     'mgr.w_failed' => 'bugün başarısız çağrı',

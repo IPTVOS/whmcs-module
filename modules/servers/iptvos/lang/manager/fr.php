@@ -232,6 +232,7 @@ return [
     'mgr.st_sso_hint' => 'Vous connecte au panneau avec un lien à usage unique valable 60 secondes.',
     'mgr.st_sso_scope' => 'Pour un lien de connexion à usage unique, donnez à la clé API du serveur le droit panel:login.',
     'mgr.sso_no_service' => 'Ce service n\'appartient pas au module IPTV OS.',
+    'mgr.sso_no_line' => 'Le service #{service} n\'a pas de ligne dans le panneau.',
     'mgr.sso_failed' => '« Ouvrir dans le panneau » a échoué pour le service #{service} : {error}',
     'mgr.w_open' => 'écarts ouverts',
     'mgr.w_failed' => 'appels en échec aujourd\'hui',
