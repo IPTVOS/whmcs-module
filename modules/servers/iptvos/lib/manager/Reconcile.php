@@ -207,12 +207,22 @@ final class Reconciler
      */
     public static function compare(array $services, array $lines, array $orders, int $toleranceDays, \DateTimeImmutable $now, array $elsewhere = []): array
     {
-        $byId = $byRef = $byUser = [];
+        // The lines of the accounts below the key's (a team key: every
+        // reseller's) are theirs, with their own external_refs: only the
+        // key's own lines are matched by ref or username, or are services
+        // WHMCS lacks (Client::ownLines). A ref several own lines have (a
+        // panel that does not tell "own") matches none of them.
+        $byId = $byRef = $byUser = $refs = $foreign = [];
         foreach ($lines as $l) {
             $id = Value::int($l['id'] ?? null);
             $byId[$id] = $l;
+            if (($l['own'] ?? true) !== true) {
+                $foreign[$id] = true;
+                continue;
+            }
             $ref = Value::str($l['external_ref'] ?? null);
             if ($ref !== '') {
+                $refs[$ref] = ($refs[$ref] ?? 0) + 1;
                 $byRef[$ref] ??= $l;
             }
             $u = strtolower(Value::str($l['username'] ?? null));
@@ -220,6 +230,13 @@ final class Reconciler
                 $byUser[$u] ??= $l;
             }
         }
+        foreach ($refs as $ref => $n) {
+            if ($n > 1) {
+                unset($byRef[(string) $ref]);
+            }
+        }
+        $lines = array_values(array_filter($lines, static fn (array $l): bool => !isset($foreign[Value::int($l['id'] ?? null)])));
+        $orders = array_values(array_filter($orders, static fn (array $o): bool => !isset($foreign[Value::int($o['line_id'] ?? null)])));
         $out = [];
         $matched = [];
         $known = [];

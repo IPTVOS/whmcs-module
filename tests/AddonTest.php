@@ -113,6 +113,7 @@ final class AddonTest extends TestCase
     public function testSendIsOnlyForRedirectsAndDownloads(): void
     {
         $this->assertFalse(iptvos_addon_send(new \IptvOs\Whmcs\Page('<p>x</p>')));
+        $this->assertFalse(iptvos_addon_send(new \IptvOs\Whmcs\Page(redirect: 'javascript:alert(1)')), 'no javascript: link, not even in the fallback');
     }
 
     public function testOutputWithAnUpdate(): void

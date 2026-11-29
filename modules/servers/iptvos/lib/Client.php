@@ -175,6 +175,36 @@ final class Client
         return Value::maps($this->call('GET', '/lines?' . http_build_query([$field => $value]), 'find-lines')['lines'] ?? null);
     }
 
+    /**
+     * The line of a service by its external_ref, null = none. external_ref
+     * is unique only per owning account, and the key also sees the lines of
+     * the accounts below its own (a team key every line): only the key's
+     * own lines count. A panel that does not tell (no "own") must have just
+     * one line with the ref.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function findLineByRef(string $ref): ?array
+    {
+        $own = self::ownLines($this->findLines('external_ref', $ref));
+        if (count($own) > 1) {
+            throw new ApiError('external_ref_ambiguous', $this->lang->t('api.ref_ambiguous', ['ref' => $ref, 'n' => count($own)]));
+        }
+        return $own[0] ?? null;
+    }
+
+    /**
+     * The lines that are the key's account's own: without the panel's "own"
+     * (before it told) every line.
+     *
+     * @param list<array<string,mixed>> $lines
+     * @return list<array<string,mixed>>
+     */
+    public static function ownLines(array $lines): array
+    {
+        return array_values(array_filter($lines, static fn (array $l): bool => ($l['own'] ?? true) === true));
+    }
+
     /** @return array<string,mixed> */
     public function getLine(int $id): array
     {
@@ -306,7 +336,28 @@ final class Client
     public function sso(int $lineId = 0): array
     {
         $r = $this->call('POST', '/sso', 'sso', $lineId > 0 ? ['line_id' => $lineId] : []);
-        return ['url' => Value::str($r['url'] ?? null), 'expires_at' => Value::str($r['expires_at'] ?? null)];
+        $url = Value::str($r['url'] ?? null);
+        if (!$this->panelLink($url)) {
+            throw new ApiError('bad_link', $this->lang->t('api.bad_link', ['host' => (string) parse_url($this->base, PHP_URL_HOST)]));
+        }
+        return ['url' => $url, 'expires_at' => Value::str($r['expires_at'] ?? null)];
+    }
+
+    /**
+     * A sign-in link the module sends a browser to: http(s), on the host of
+     * the server's address, the panel's sign-in path – nothing else (no
+     * javascript:, no other site).
+     */
+    public function panelLink(string $url): bool
+    {
+        $u = parse_url($url);
+        if (!is_array($u) || !in_array(strtolower($u['scheme'] ?? ''), ['https', 'http'], true) || isset($u['user']) || isset($u['pass'])) {
+            return false;
+        }
+        $host = strtolower((string) parse_url($this->base, PHP_URL_HOST));
+        return $host !== '' && strtolower($u['host'] ?? '') === $host && ($u['path'] ?? '') === '/api/auth/sso'
+            && preg_match('/^t=[A-Za-z0-9_-]+$/', $u['query'] ?? '') === 1 && !isset($u['fragment'])
+            && preg_match('/[\x00-\x20"\'<>\\\\]/', $url) !== 1;
     }
 
     /**

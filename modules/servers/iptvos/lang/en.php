@@ -147,6 +147,9 @@ return [
     'api.not_json' => 'The panel answered something that is not JSON (is the hostname the panel?)',
     'api.not_found' => 'Not found (is this an IPTV OS panel with the Reseller API, version 1.1 or newer?)',
     'api.http' => 'The panel answered HTTP {status}',
+    'api.ref_ambiguous' => 'The panel has {n} lines of your account with external_ref {ref}; clear it on the line that is not this service\'s',
+    'api.bad_link' => 'The panel sent a sign-in link that is not on {host}; the module only opens links on the server\'s hostname',
+    'api.too_large' => 'The download is larger than {max} MB',
 
     // Test Connection
     'test.api_old' => 'Update your panel first: it speaks API v{api}, this module needs v{need}. Or use the module the panel offers (Account › API keys › WHMCS module).',

@@ -28,7 +28,7 @@ final class ImportTest extends TestCase
         World::done();
     }
 
-    private const OPT = ['new_clients' => true, 'no_email_client' => 0, 'no_product' => 0];
+    private const OPT = ['new_clients' => true, 'no_email_client' => 0, 'no_product' => 0, 'foreign_refs' => false];
 
     public function testPlan(): void
     {
@@ -44,6 +44,7 @@ final class ImportTest extends TestCase
             line(9, ['external_ref' => '9999', 'customer_email' => 'gone@example.net']),         // linked to a service that is gone
             line(10, ['external_ref' => '', 'customer_email' => 'fam@example.net', 'package_id' => 12]), // the annual package of Family
             line(11, ['external_ref' => '', 'customer_email' => 'not-an-address']),
+            line(12, ['external_ref' => '', 'customer_email' => 'sub@example.net', 'own' => false]), // an account below the key's
         ];
         $clients = ['alex@example.com' => ['id' => 100, 'name' => 'Alex Moreno']];
         $products = Importer::products();
@@ -52,7 +53,7 @@ final class ImportTest extends TestCase
         foreach ($plan as $r) {
             $by[$r['line_id']] = $r;
         }
-        $this->assertSame([1, 2, 3, 4, 5, 6, 7, 9, 10, 11], array_keys($by), 'line 8 is in WHMCS already');
+        $this->assertSame([1, 2, 3, 4, 5, 6, 7, 9, 10, 11], array_keys($by), 'line 8 is in WHMCS already, line 12 not the key\'s');
         $this->assertSame(['planned', 100, 0, 10, 'monthly'], [$by[1]['state'], $by[1]['client_id'], $by[1]['new_client'], $by[1]['product_id'], $by[1]['cycle']]);
         $this->assertSame(['planned', 0, 1, 'new@example.net'], [$by[2]['state'], $by[2]['client_id'], $by[2]['new_client'], $by[2]['email']]);
         $this->assertSame('sam@example.net', $by[3]['email']);
@@ -60,15 +61,17 @@ final class ImportTest extends TestCase
         $this->assertSame(['skipped', 'no_product'], [$by[5]['state'], $by[5]['note']]);
         $this->assertSame(['skipped', 'restream'], [$by[6]['state'], $by[6]['note']]);
         $this->assertSame([12, 'Box'], [$by[7]['product_id'], $by[7]['product']]);
-        $this->assertSame(['planned', '9999'], [$by[9]['state'], $by[9]['ref']]);
+        $this->assertSame(['skipped', 'foreign_ref', '9999'], [$by[9]['state'], $by[9]['note'], $by[9]['ref']], 'linked elsewhere: not by default');
         $this->assertSame([11, 'annually'], [$by[10]['product_id'], $by[10]['cycle']], 'the product with the package for a cycle');
         $this->assertSame(['skipped', 'no_email'], [$by[11]['state'], $by[11]['note']], 'not an address');
 
-        $plan = Importer::plan($lines, [501], $clients, $products, [7 => 30], ['new_clients' => false, 'no_email_client' => 101, 'no_product' => 10]);
+        $plan = Importer::plan($lines, [501], $clients, $products, [7 => 30], ['new_clients' => false, 'no_email_client' => 101, 'no_product' => 10, 'foreign_refs' => true]);
         $by = [];
         foreach ($plan as $r) {
             $by[$r['line_id']] = $r;
         }
+        $this->assertSame(['no_client', '9999'], [$by[9]['note'], $by[9]['ref']], 'linked elsewhere, by choice: planned like any line (here: no client for its e-mail)');
+        $this->assertArrayNotHasKey(12, $by);
         $this->assertSame(['skipped', 'no_client'], [$by[2]['state'], $by[2]['note']]);
         $this->assertSame(['planned', 101, 'assigned'], [$by[4]['state'], $by[4]['client_id'], $by[4]['note']]);
         $this->assertSame(['skipped', 'no_client', 10], [$by[5]['state'], $by[5]['note'], $by[5]['product_id']], 'the fallback product');
@@ -83,7 +86,8 @@ final class ImportTest extends TestCase
         $this->assertSame([0, '', ''], Importer::product($p, 'mag', 7, 30));
         $this->assertSame([0, '', ''], Importer::product($p, 'line', 0, 30));
         $this->assertSame(['monthly', 'quarterly', 'semiannually', 'annually'], [Importer::cycleFor('recurring', 30), Importer::cycleFor('recurring', 90), Importer::cycleFor('recurring', 180), Importer::cycleFor('recurring', 365)]);
-        $this->assertSame(['new_clients' => false, 'no_email_client' => 5, 'no_product' => 0], Importer::options(['new_clients' => '', 'no_email_client' => '5', 'no_product' => '-3']));
+        $this->assertSame(['new_clients' => false, 'no_email_client' => 5, 'no_product' => 0, 'foreign_refs' => false], Importer::options(['new_clients' => '', 'no_email_client' => '5', 'no_product' => '-3']));
+        $this->assertTrue(Importer::options(['foreign_refs' => '1'])['foreign_refs']);
         $this->assertTrue(Importer::options([])['new_clients']);
     }
 

@@ -413,11 +413,14 @@ final class Provisioner
         return $id;
     }
 
-    /** @return array<string,mixed>|null */
+    /**
+     * The key's own line with the service's external_ref (Client::findLineByRef).
+     *
+     * @return array<string,mixed>|null
+     */
     private function findByRef(Service $s): ?array
     {
-        $lines = $this->client->findLines('external_ref', $s->externalRef());
-        return $lines[0] ?? null;
+        return $this->client->findLineByRef($s->externalRef());
     }
 
     /** @param callable(int):string $fn */

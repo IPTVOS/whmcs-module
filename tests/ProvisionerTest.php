@@ -172,6 +172,33 @@ final class ProvisionerTest extends TestCase
         $this->assertSame([501 => 42], $this->store->lines);
     }
 
+    public function testOnlyTheKeysOwnLineByExternalRef(): void
+    {
+        // a sub-reseller's line with the same external_ref comes first: not this service's
+        $this->panel->on('GET /lines', 200, ['lines' => [line(90, ['own' => false]), line(42, ['own' => true])]])->on('POST /lines/42/suspend', 200, line(42));
+        $this->assertSame('success', $this->prov()->suspend($this->svc()));
+        $this->assertSame([501 => 42], $this->store->lines);
+        $this->assertSame('/lines/42/suspend', $this->panel->writes()[0]['path']);
+    }
+
+    public function testNoOwnLineByExternalRef(): void
+    {
+        $this->panel->on('GET /lines', 200, ['lines' => [line(90, ['own' => false])]]);
+        $this->assertStringContainsString('no line', $this->prov()->suspend($this->svc()));
+        $this->assertSame([], $this->panel->writes());
+        $this->assertSame('success', $this->prov()->terminate($this->svc()), 'nothing of the service\'s to delete');
+        $this->assertSame([], $this->panel->writes(), 'the sub-reseller\'s line stays');
+    }
+
+    public function testSeveralLinesWithTheRefAndNoOwn(): void
+    {
+        // a panel that does not say "own": two lines with the ref are one too many
+        $this->panel->on('GET /lines', 200, ['lines' => [line(90), line(42)]]);
+        $this->assertStringContainsString('[external_ref_ambiguous]', $this->prov()->suspend($this->svc()));
+        $this->assertSame([], $this->panel->writes());
+        $this->assertSame([], $this->store->lines);
+    }
+
     public function testNoLine(): void
     {
         $this->panel->on('GET /lines', 200, ['lines' => []]);

@@ -188,6 +188,9 @@ function iptvos_addon_send(Page $page): bool
     if ($page->redirect === '' && $page->download === null) {
         return false;
     }
+    if (preg_match('~^[a-z][a-z0-9+.-]*:~i', $page->redirect) && !preg_match('~^https?://~i', $page->redirect)) {
+        return false; // WHMCS' own pages and http(s) links (Client::panelLink), never javascript: and the like
+    }
     if (headers_sent()) {
         $url = $page->redirect !== '' ? $page->redirect : '';
         echo '<p><a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">Continue</a></p>';

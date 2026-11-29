@@ -26,7 +26,7 @@ final class Importer
      * The import options of the form.
      *
      * @param array<string,mixed> $in
-     * @return array{new_clients:bool,no_email_client:int,no_product:int}
+     * @return array{new_clients:bool,no_email_client:int,no_product:int,foreign_refs:bool}
      */
     public static function options(array $in): array
     {
@@ -34,19 +34,24 @@ final class Importer
             'new_clients' => Value::bool($in['new_clients'] ?? '1'),
             'no_email_client' => max(0, Value::int($in['no_email_client'] ?? null)),
             'no_product' => max(0, Value::int($in['no_product'] ?? null)),
+            'foreign_refs' => Value::bool($in['foreign_refs'] ?? '0'),
         ];
     }
 
     /**
-     * The plan for every line WHMCS does not have yet: without external_ref,
-     * or with one no service of the module has.
+     * The plan for every line WHMCS does not have yet: the key's own lines
+     * (not those of the accounts below it, Client::ownLines) without
+     * external_ref. A line with a ref no service of the module has belongs
+     * to another billing system (or a deleted service): it is skipped, with
+     * its ref in the plan, unless foreign_refs (the admin's choice) – the
+     * import then links it to its new service instead.
      *
      * @param list<array<string,mixed>> $lines the panel's lines
      * @param list<int> $serviceIds every service of the module
      * @param array<string,array{id:int,name:string}> $clients lower-case e-mail → client
      * @param list<array<string,mixed>> $products the module's products (id, name, paytype, configoption1…8)
      * @param array<int,int> $days package id → its days
-     * @param array{new_clients:bool,no_email_client:int,no_product:int} $opt
+     * @param array{new_clients:bool,no_email_client:int,no_product:int,foreign_refs:bool} $opt
      * @return list<array<string,mixed>> the batch's rows
      */
     public static function plan(array $lines, array $serviceIds, array $clients, array $products, array $days, array $opt): array
@@ -55,7 +60,7 @@ final class Importer
         $out = [];
         foreach ($lines as $l) {
             $ref = Value::str($l['external_ref'] ?? null);
-            if ($ref !== '' && isset($known[$ref])) {
+            if (($l['own'] ?? true) !== true || ($ref !== '' && isset($known[$ref]))) {
                 continue;
             }
             $kind = Value::str($l['kind'] ?? null, 'line');
@@ -71,6 +76,10 @@ final class Importer
             ];
             if ($kind === 'restream') {
                 $out[] = ['state' => 'skipped', 'note' => 'restream'] + $row;
+                continue;
+            }
+            if ($ref !== '' && !$opt['foreign_refs']) {
+                $out[] = ['state' => 'skipped', 'note' => 'foreign_ref'] + $row;
                 continue;
             }
             [$pid, $pname, $cycle] = self::product($products, $kind, $pkg, $days[$pkg] ?? 0);
@@ -168,7 +177,7 @@ final class Importer
     /**
      * Dry run: reads the panel and WHMCS and keeps the plan as a new batch.
      *
-     * @param array{new_clients:bool,no_email_client:int,no_product:int} $opt
+     * @param array{new_clients:bool,no_email_client:int,no_product:int,foreign_refs:bool} $opt
      * @return string the batch id
      */
     public static function scan(Panel $p, Client $c, array $opt): string
@@ -307,6 +316,9 @@ final class Importer
         $ref = Value::str($line['external_ref'] ?? null);
         if ($ref !== '' && $ref !== Value::str($plan['ref'] ?? null)) {
             throw new ApiError('linked', 'the line was linked to service ' . $ref . ' since the dry run');
+        }
+        if (($line['own'] ?? true) !== true) {
+            throw new ApiError('not_own', 'the line belongs to an account below the key\'s');
         }
         $client = Value::int($plan['client_id'] ?? null);
         if ($client <= 0) {

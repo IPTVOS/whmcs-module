@@ -133,6 +133,55 @@ final class ClientTest extends TestCase
         $this->assertSame('/lines?external_ref=501', $p->requests[0]['path']);
     }
 
+    public function testFindLineByRefTakesTheOwnLine(): void
+    {
+        $p = (new FakePanel())->on('GET /lines', 200, ['lines' => [line(90, ['own' => false]), line(42, ['own' => true])]]);
+        $this->assertSame(42, $this->client($p)->findLineByRef('501')['id'] ?? null);
+        $p = (new FakePanel())->on('GET /lines', 200, ['lines' => [line(90, ['own' => false])]]);
+        $this->assertNull($this->client($p)->findLineByRef('501'));
+        $p = (new FakePanel())->on('GET /lines', 200, ['lines' => [line(42)]]);
+        $this->assertSame(42, $this->client($p)->findLineByRef('501')['id'] ?? null, 'a panel that does not say "own": its one line');
+        $p = (new FakePanel())->on('GET /lines', 200, ['lines' => [line(90), line(42)]]);
+        try {
+            $this->client($p)->findLineByRef('501');
+            $this->fail('two lines with the ref');
+        } catch (ApiError $e) {
+            $this->assertSame('external_ref_ambiguous', $e->errorCode);
+            $this->assertStringContainsString('2 lines', $e->getMessage());
+        }
+    }
+
+    public function testSsoLinkMustBeThePanels(): void
+    {
+        $c = $this->client(new FakePanel());
+        $this->assertTrue($c->panelLink('https://panel.example.com/api/auth/sso?t=Ab-9_x'));
+        $this->assertTrue($c->panelLink('https://PANEL.example.com/api/auth/sso?t=Ab9'), 'the host in any case');
+        foreach ([
+            'javascript:alert(1)//https://panel.example.com/api/auth/sso?t=a',
+            'https://evil.example.net/api/auth/sso?t=a',
+            'https://panel.example.com.evil.example.net/api/auth/sso?t=a',
+            'https://panel.example.com@evil.example.net/api/auth/sso?t=a',
+            'https://user@panel.example.com/api/auth/sso?t=a',
+            'https://panel.example.com/somewhere?t=a',
+            'https://panel.example.com/api/auth/sso?t=a&next=//evil.example.net',
+            'https://panel.example.com/api/auth/sso?t=a"onmouseover="x',
+            'https://panel.example.com/api/auth/sso?t=a#x',
+            'ftp://panel.example.com/api/auth/sso?t=a',
+            '//panel.example.com/api/auth/sso?t=a',
+            '',
+        ] as $url) {
+            $this->assertFalse($c->panelLink($url), $url);
+        }
+        $p = (new FakePanel())->on('POST /sso', 200, ['url' => 'javascript:alert(document.cookie)', 'expires_at' => '2026-11-29T09:01:00Z']);
+        try {
+            $this->client($p)->sso(42);
+            $this->fail('a link that is not the panel\'s');
+        } catch (ApiError $e) {
+            $this->assertSame('bad_link', $e->errorCode);
+            $this->assertStringContainsString('panel.example.com', $e->getMessage());
+        }
+    }
+
     public function testMaskGoEscapes(): void
     {
         $portal = 'https://tv.example.com/p/?a=1&b=Zx81kq';

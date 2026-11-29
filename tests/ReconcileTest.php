@@ -58,6 +58,24 @@ final class ReconcileTest extends TestCase
         $this->assertSame([], $found, 'a pending service has no line yet, a terminated one none any more, a line without external_ref is for the import');
     }
 
+    public function testLinesBelowTheKeyAreNotMatched(): void
+    {
+        $orders = [['id' => 3002, 'line_id' => 90, 'external_ref' => '501', 'kind' => 'renew', 'status' => 'paid', 'method' => 'btcpay', 'amount_cents' => 900, 'currency' => 'EUR', 'created_at' => '2026-11-20T10:00:00Z']];
+        $found = Reconciler::compare(
+            [self::svc(501, 'Active')],
+            // a sub-reseller's lines: one with the same ref (first), one with a ref of its own billing
+            [line(90, ['own' => false, 'status' => 'suspended']), line(91, ['own' => false, 'external_ref' => '9999']), line(42, ['own' => true])],
+            $orders,
+            3,
+            Db::now(),
+        );
+        $this->assertSame([], $found, 'service 501 is line 42; the lines below are not WHMCS\'s, nor their orders');
+
+        // a panel that does not say "own", two lines with the ref: neither is taken for the service
+        $m = self::byRef(Reconciler::compare([self::svc(501, 'Active')], [line(90, ['status' => 'suspended']), line(42)], [], 3, Db::now()));
+        $this->assertSame(['no_line:501'], array_keys($m));
+    }
+
     public function testEveryKind(): void
     {
         $services = [

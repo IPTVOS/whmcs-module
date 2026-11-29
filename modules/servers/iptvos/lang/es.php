@@ -139,6 +139,9 @@ return [
     'api.not_json' => 'El panel respondió algo que no es JSON (¿el nombre de host es el panel?)',
     'api.not_found' => 'No encontrado (¿es un panel IPTV OS con la Reseller API, versión 1.1 o más reciente?)',
     'api.http' => 'El panel respondió HTTP {status}',
+    'api.ref_ambiguous' => 'El panel tiene {n} líneas de su cuenta con external_ref {ref}; bórrela en la línea que no es de este servicio',
+    'api.bad_link' => 'El panel envió un enlace de inicio de sesión que no está en {host}; el módulo solo abre enlaces en el nombre de host del servidor',
+    'api.too_large' => 'La descarga supera los {max} MB',
 
     'test.api_old' => 'Actualice primero su panel: habla la API v{api}, este módulo necesita la v{need}. O use el módulo que ofrece el panel (Cuenta › Claves API › Módulo de WHMCS).',
     'test.scopes' => 'A la clave API le faltan los permisos {scopes}. Cree en el panel una clave con la plantilla «WHMCS / aprovisionamiento» (Cuenta › Claves API).',

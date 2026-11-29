@@ -139,6 +139,9 @@ return [
     'api.not_json' => 'Panel JSON olmayan bir yanıt verdi (sunucu adı panel mi?)',
     'api.not_found' => 'Bulunamadı (bu, Reseller API sürüm 1.1 veya daha yenisi olan bir IPTV OS paneli mi?)',
     'api.http' => 'Panel HTTP {status} yanıtı verdi',
+    'api.ref_ambiguous' => 'Panelde hesabınıza ait external_ref {ref} olan {n} hat var; bu hizmete ait olmayan hattaki referansı temizleyin',
+    'api.bad_link' => 'Panel {host} üzerinde olmayan bir giriş bağlantısı gönderdi; modül yalnızca sunucunun ana bilgisayar adındaki bağlantıları açar',
+    'api.too_large' => 'İndirme {max} MB\'tan büyük',
 
     'test.api_old' => 'Önce panelinizi güncelleyin: panel API v{api} kullanıyor, bu modül v{need} gerektiriyor. Ya da panelin sunduğu modülü kullanın (Hesap › API anahtarları › WHMCS modülü).',
     'test.scopes' => 'API anahtarında şu yetkiler eksik: {scopes}. Panelde "WHMCS / hazırlama" şablonuyla bir anahtar oluşturun (Hesap › API anahtarları).',

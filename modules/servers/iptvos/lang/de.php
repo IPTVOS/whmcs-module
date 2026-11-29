@@ -139,6 +139,9 @@ return [
     'api.not_json' => 'Das Panel hat etwas geantwortet, das kein JSON ist (ist der Hostname das Panel?)',
     'api.not_found' => 'Nicht gefunden (ist das ein IPTV-OS-Panel mit der Reseller-API ab Version 1.1?)',
     'api.http' => 'Das Panel hat mit HTTP {status} geantwortet',
+    'api.ref_ambiguous' => 'Das Panel hat {n} Lines deines Kontos mit external_ref {ref}; leere sie an der Line, die nicht zu diesem Dienst gehört',
+    'api.bad_link' => 'Das Panel hat einen Anmeldelink geschickt, der nicht auf {host} liegt; das Modul öffnet nur Links auf dem Hostnamen des Servers',
+    'api.too_large' => 'Der Download ist größer als {max} MB',
 
     'test.api_old' => 'Aktualisieren Sie zuerst Ihr Panel: Es spricht API v{api}, dieses Modul braucht v{need}. Oder nehmen Sie das Modul, das das Panel anbietet (Konto › API-Keys › WHMCS-Modul).',
     'test.scopes' => 'Dem API-Key fehlen die Berechtigungen {scopes}. Legen Sie im Panel einen Key mit der Vorlage „WHMCS / Provisioning“ an (Konto › API-Keys).',

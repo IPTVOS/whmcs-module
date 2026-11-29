@@ -245,7 +245,7 @@ final class Manager
         try {
             $line = $s->lineId;
             if ($line <= 0) {
-                $line = Value::int($c->findLines('external_ref', (string) $s->id)[0]['id'] ?? null);
+                $line = Value::int($c->findLineByRef((string) $s->id)['id'] ?? null);
             }
             if ($line <= 0) {
                 return $this->back('reconcile', 'danger', $l->t('mgr.sso_no_line', ['service' => $s->id]));
@@ -703,6 +703,7 @@ final class Manager
         }
         $prod .= '</select></div>';
         $inner = $sel . '<div class="checkbox"><label><input type="checkbox" name="new_clients" value="1" checked> ' . Html::e($l->t('mgr.import_new_clients')) . '</label></div>'
+            . '<div class="checkbox"><label><input type="checkbox" name="foreign_refs" value="1"> ' . Html::e($l->t('mgr.import_foreign_refs')) . '</label><span class="help-block">' . Html::e($l->t('mgr.import_foreign_refs_help')) . '</span></div>'
             . '<div class="form-group"><label for="iptvos-ne">' . Html::e($l->t('mgr.import_no_email')) . '</label><input id="iptvos-ne" name="no_email_client" type="number" min="0" class="form-control" placeholder="' . Html::e($l->t('mgr.import_client_id')) . '"><span class="help-block">' . Html::e($l->t('mgr.import_no_email_help')) . '</span></div>'
             . $prod . '<button class="btn btn-primary"><i class="fas fa-search"></i> ' . Html::e($l->t('mgr.import_scan')) . '</button>';
         $out .= $this->form('import_scan', $inner, 'import') . '<p class="iptvos-muted" style="margin:12px 0 0">' . Html::e($l->t('mgr.import_server_sync')) . '</p></div></div></div>';
@@ -737,7 +738,8 @@ final class Manager
             $result = Html::chip($tone, $l->t('mgr.import_state_' . $state)) . ($state === 'skipped' && $note !== '' ? '<span class="iptvos-sub">' . Html::e($l->t('mgr.import_note_' . $note)) . '</span>' : '')
                 . ($state === 'failed' ? '<span class="iptvos-sub">' . Html::e(Value::str($r['message'] ?? null)) . '</span>' : '')
                 . ($state === 'done' && Value::int($r['service_id'] ?? null) > 0 ? '<span class="iptvos-sub"><a href="clientsservices.php?id=' . Value::int($r['service_id']) . '">#' . Value::int($r['service_id']) . '</a></span>' : '');
-            $out .= '<tr><td>' . Value::int($plan['line_id'] ?? null) . ' · <span class="iptvos-mono">' . Html::e(Value::str($plan['username'] ?? null)) . '</span><span class="iptvos-sub">' . Html::e(Value::str($plan['package_name'] ?? null)) . '</span></td>'
+            $out .= '<tr><td>' . Value::int($plan['line_id'] ?? null) . ' · <span class="iptvos-mono">' . Html::e(Value::str($plan['username'] ?? null)) . '</span><span class="iptvos-sub">' . Html::e(Value::str($plan['package_name'] ?? null)) . '</span>'
+                . (Value::str($plan['ref'] ?? null) !== '' ? '<span class="iptvos-sub">' . Html::e($l->t('mgr.import_ref', ['ref' => Value::str($plan['ref'])])) . '</span>' : '') . '</td>'
                 . '<td>' . Html::e($client) . '</td><td>' . Html::e(Value::str($plan['product'] ?? null, '—')) . (Value::str($plan['cycle'] ?? null) !== '' ? '<span class="iptvos-sub">' . Html::e(Value::str($plan['cycle'])) . '</span>' : '') . '</td>'
                 . '<td>' . Html::e(Value::str($plan['expires'] ?? null, '—')) . '</td><td>' . $result . '</td></tr>';
         }

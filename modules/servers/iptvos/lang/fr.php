@@ -139,6 +139,9 @@ return [
     'api.not_json' => 'Le panneau a répondu autre chose que du JSON (le nom d\'hôte est-il bien le panneau ?)',
     'api.not_found' => 'Introuvable (est-ce un panneau IPTV OS avec la Reseller API, version 1.1 ou plus récente ?)',
     'api.http' => 'Le panneau a répondu HTTP {status}',
+    'api.ref_ambiguous' => 'Le panneau a {n} lignes de votre compte avec l\'external_ref {ref} ; videz-la sur la ligne qui n\'est pas celle de ce service',
+    'api.bad_link' => 'Le panneau a envoyé un lien de connexion qui n\'est pas sur {host} ; le module n\'ouvre que les liens sur le nom d\'hôte du serveur',
+    'api.too_large' => 'Le téléchargement dépasse {max} Mo',
 
     'test.api_old' => 'Mettez d\'abord votre panneau à jour : il parle l\'API v{api}, ce module a besoin de la v{need}. Ou utilisez le module que propose le panneau (Compte › Clés API › Module WHMCS).',
     'test.scopes' => 'Il manque à la clé API les droits {scopes}. Créez dans le panneau une clé avec le modèle « WHMCS / provisionnement » (Compte › Clés API).',
