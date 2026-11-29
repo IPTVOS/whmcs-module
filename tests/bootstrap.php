@@ -21,6 +21,8 @@ $GLOBALS['iptvos_test_log'] = [];
 $GLOBALS['iptvos_test_localapi'] = [];
 /** @var array<string,mixed> what localAPI answers */
 $GLOBALS['iptvos_test_localapi_answer'] = ['result' => 'success'];
+/** @var array<string,list<array<string,mixed>>> what localAPI answers per command, in order (the last one repeats) */
+$GLOBALS['iptvos_test_localapi_answers'] = [];
 
 function logModuleCall(string $module, string $action, mixed $request, mixed $response, mixed $processed = '', array $replace = []): void
 {
@@ -31,6 +33,10 @@ function logModuleCall(string $module, string $action, mixed $request, mixed $re
 function localAPI(string $command, array $values, ?string $admin = null): array
 {
     $GLOBALS['iptvos_test_localapi'][] = [$command, $values];
+    $queue = &$GLOBALS['iptvos_test_localapi_answers'][$command];
+    if (is_array($queue) && $queue !== []) {
+        return count($queue) > 1 ? array_shift($queue) : $queue[0];
+    }
     return $GLOBALS['iptvos_test_localapi_answer'];
 }
 
