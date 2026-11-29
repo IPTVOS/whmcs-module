@@ -170,6 +170,7 @@ return [
     'mgr.import_note_no_email' => 'e-posta yok ve e-postasız hatlar için müşteri seçilmedi',
     'mgr.import_note_no_client' => 'bu e-postayla müşteri yok',
     'mgr.import_note_assigned' => 'seçilen müşteriye atandı',
+    'mgr.key_in_hash' => '{servers} sunucusunun API anahtarı, WHMCS\'in şifrelemeden sakladığı Access Hash alanında. Anahtarı Password alanına girin (WHMCS onu şifreler) ve Access Hash\'i boşaltın: Sistem Ayarları › Sunucular altında ya da sunucuyu kurulum sihirbazında yeniden kaydederek.',
     'mgr.import_note_foreign_ref' => 'başka bir faturalama sistemine ya da silinmiş bir hizmete bağlı (external_ref); yukarıdaki seçenek onu içe aktarır',
     'mgr.import_ref' => 'external_ref {ref}',
     'mgr.import_run' => '{n} hattı içe aktar',

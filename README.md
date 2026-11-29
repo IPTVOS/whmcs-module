@@ -38,11 +38,14 @@ licence. The module never contacts anyone but your panel.
    - Module: **IPTV OS**
    - Hostname: the panel's address, e.g. `panel.example.com` (a scheme, port or
      path such as `https://panel.example.com:8443` also works)
-   - Access Hash: the API key (or put it into Password)
+   - Password: the API key (WHMCS keeps it encrypted). Leave Access Hash
+     empty: WHMCS keeps that field unencrypted, and the module would take a
+     key there first (IPTV OS Manager warns about one).
    - Username (optional): the panel's access code, the part after the domain in
      the panel's address (`https://panel.example.com/x7k2/` → `x7k2`). Only
      used for the **Open in panel** link.
-   - Secure: on (https)
+   - Secure: on (https). Off sends the key unencrypted with every call; the
+     setup wizard warns about a panel address without https.
    - **Test Connection** calls `/api/v1/ping` and checks that the key may read
      and write lines and read packages, and that the panel's API is not older
      than the module needs.

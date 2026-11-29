@@ -170,6 +170,7 @@ return [
     'mgr.import_note_no_email' => 'no e-mail, and no client chosen for lines without one',
     'mgr.import_note_no_client' => 'no client with this e-mail',
     'mgr.import_note_assigned' => 'assigned to the chosen client',
+    'mgr.key_in_hash' => 'The API key of {servers} is in Access Hash, which WHMCS keeps unencrypted. Put it into Password (WHMCS encrypts it) and empty Access Hash: under System Settings › Servers, or by saving the server again in the setup wizard.',
     'mgr.import_note_foreign_ref' => 'linked to another billing system or a deleted service (external_ref); the option above imports it',
     'mgr.import_ref' => 'external_ref {ref}',
     'mgr.import_run' => 'Import {n} lines',

@@ -170,6 +170,7 @@ return [
     'mgr.import_note_no_email' => 'pas d\'e-mail, et aucun client choisi pour les lignes sans e-mail',
     'mgr.import_note_no_client' => 'aucun client avec cet e-mail',
     'mgr.import_note_assigned' => 'attribuée au client choisi',
+    'mgr.key_in_hash' => 'La clé API de {servers} est dans Access Hash, que WHMCS garde en clair. Mettez-la dans Password (WHMCS le chiffre) et videz Access Hash : sous Paramètres système › Serveurs, ou en enregistrant à nouveau le serveur dans l\'assistant de configuration.',
     'mgr.import_note_foreign_ref' => 'liée à un autre système de facturation ou à un service supprimé (external_ref) ; l\'option ci-dessus l\'importe',
     'mgr.import_ref' => 'external_ref {ref}',
     'mgr.import_run' => 'Importer {n} lignes',

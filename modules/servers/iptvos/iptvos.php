@@ -4,8 +4,9 @@
  *
  * WHMCS creates, suspends, renews and deletes lines in an IPTV OS panel through
  * its Reseller API v1. The server in WHMCS: Hostname = the panel's address,
- * Access Hash (or Password) = an API key with the "WHMCS / provisioning"
- * preset, Username = the panel's access code (optional, for "Open in panel").
+ * Password (encrypted by WHMCS; not Access Hash, which it keeps unencrypted) =
+ * an API key with the "WHMCS / provisioning" preset, Username = the panel's
+ * access code (optional, for "Open in panel").
  *
  * The functions here only read WHMCS' $params; the work is in lib/.
  */

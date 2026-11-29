@@ -17,6 +17,8 @@ final class Panel
         public readonly string $base,
         public readonly string $key,
         public readonly bool $disabled = false,
+        /** The key is in Access Hash, which WHMCS keeps unencrypted (Password is encrypted). */
+        public readonly bool $keyInAccessHash = false,
     ) {
     }
 
@@ -79,6 +81,7 @@ final class Panels
             Client::baseUrl($host, Value::bool($secure), Value::str($r['port'] ?? null)), // secure: "on" or ""
             $key,
             Value::bool($r['disabled'] ?? null),
+            trim(Value::str($r['accesshash'] ?? null)) !== '',
         );
     }
 

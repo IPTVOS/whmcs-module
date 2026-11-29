@@ -401,6 +401,10 @@ final class Manager
             . $kpi($counts['all'] > 0 ? 'danger' : '', $l->t('mgr.kpi_open'), (string) $counts['all'], isset($last['at']) ? $l->t('mgr.kpi_last_check', ['when' => Html::when(Value::str($last['at']))]) : $l->t('mgr.kpi_never'))
             . $kpi('', $l->t('mgr.kpi_active'), number_format($active), $l->t('mgr.kpi_suspended', ['n' => $suspended]))
             . '</div>';
+        $inHash = array_map(static fn (Panel $p): string => $p->label(), array_values(array_filter($panels, static fn (Panel $p): bool => $p->keyInAccessHash)));
+        if ($inHash !== []) {
+            $out .= '<div class="alert alert-warning" role="status">' . Html::e($l->t('mgr.key_in_hash', ['servers' => implode(', ', $inHash)])) . '</div>';
+        }
         $out .= $this->panelsTable($panels, $health);
         $out .= $this->reconcilePanel(Value::str($get['kind'] ?? null), false, 10);
         $out .= $this->recentActivity();

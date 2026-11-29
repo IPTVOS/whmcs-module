@@ -170,6 +170,7 @@ return [
     'mgr.import_note_no_email' => 'keine E-Mail und kein Kunde für Lines ohne E-Mail gewählt',
     'mgr.import_note_no_client' => 'kein Kunde mit dieser E-Mail',
     'mgr.import_note_assigned' => 'dem gewählten Kunden zugeordnet',
+    'mgr.key_in_hash' => 'Der API-Schlüssel von {servers} steht in Access Hash, das WHMCS unverschlüsselt speichert. Trage ihn unter Password ein (WHMCS verschlüsselt es) und leere Access Hash: unter Systemeinstellungen › Server oder indem du den Server im Einrichtungsassistenten erneut speicherst.',
     'mgr.import_note_foreign_ref' => 'mit einem anderen Abrechnungssystem oder einem gelöschten Dienst verknüpft (external_ref); die Option oben importiert sie',
     'mgr.import_ref' => 'external_ref {ref}',
     'mgr.import_run' => '{n} Lines importieren',

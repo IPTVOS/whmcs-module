@@ -98,6 +98,7 @@ final class ManagerTest extends TestCase
             $this->assertStringContainsString($want, $html, $want);
         }
         $this->assertStringContainsString('name="iptvos_csrf"', $html);
+        $this->assertStringContainsString('The API key of Main, Old is in Access Hash, which WHMCS keeps unencrypted.', $html, 'eu.example.org has it in Password');
         $this->assertStringContainsString('value="fix:', $html);
         $this->assertStringContainsString('onclick="return confirm(', $html, 'a fix that may charge asks first');
         $this->assertStringNotContainsString('alert-', explode('iptvos-kpis', $html)[0], 'no flash');
