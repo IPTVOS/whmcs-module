@@ -127,6 +127,10 @@ final class ClientView
         $view += self::actions($state, $c);
         $view['tabs'] = $state === 'suspended' || $state === 'expired' ? [] : self::tabs($raw, $l, $uid, $conn);
         $view['tab_first'] = $view['tabs'] === [] ? '' : $view['tabs'][0]['key'];
+        // "Reset password": a POST with the session's token (iptvos_ResetPassword), not a link a page elsewhere could open
+        $reset = $view['tabs'] !== [] && strtolower($c->whmcsStatus) === 'active' && Value::str($raw['kind'] ?? null) !== 'mag';
+        $view['reset_url'] = $reset ? 'clientarea.php?action=productdetails&id=' . $c->serviceId . '&modop=custom&a=ResetPassword' : '';
+        $view['reset_token'] = $reset ? Whmcs::token() : '';
         return $view;
     }
 

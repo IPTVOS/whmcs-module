@@ -135,7 +135,7 @@ in WHMCS before it calls the panel.
 | Change Package | `POST /lines/{id}/change-package` | The expiry stays; an upgrade pays the pro-rated difference, a downgrade is free. |
 | Change Password | `POST /lines/{id}/password` | |
 | Sync from panel (admin button) | `GET /lines/{id}` or `GET /lines?external_ref=` | Finds the line again and takes its username into WHMCS. |
-| Reset password (client button) | `POST /lines/{id}/password` | A new password in the panel and in WHMCS. |
+| Reset password (client, a form on the service page) | `POST /lines/{id}/password` | A new password in the panel and in WHMCS. Only a POST with the session's token: WHMCS' own buttons are links a page elsewhere could open. |
 
 When the saved line id is missing, every function finds the line by its
 `external_ref` first.

@@ -75,6 +75,8 @@ return [
     'client.powered' => 'Powered by IPTV OS',
     'client.not_ready' => 'La línea todavía no está lista.',
     'client.btn_reset' => 'Restablecer contraseña',
+    'client.reset_confirm' => '¿Establecer una contraseña nueva para esta línea? Los dispositivos y apps que usan la anterior tendrán que iniciar sesión de nuevo.',
+    'client.reset_form' => 'Use el botón «Restablecer contraseña» de la página del servicio.',
 
     'status.active' => 'activa',
     'status.expired' => 'caducada',

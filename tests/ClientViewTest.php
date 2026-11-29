@@ -201,6 +201,12 @@ final class ClientViewTest extends TestCase
         $v = $this->view(['status' => 'suspended'], ['whmcsStatus' => 'Suspended', 'upgradable' => true]);
         $this->assertSame(['', ''], [$v['renew_url'], $v['upgrade_url']], 'WHMCS renews and upgrades active services only');
         $this->assertSame('', $this->view(['expired' => true], ['upgradable' => true])['upgrade_url'], 'renew first');
+
+        // Reset password: a form with the session's token, for an active line with access data
+        $v = $this->view();
+        $this->assertSame(['clientarea.php?action=productdetails&id=501&modop=custom&a=ResetPassword', $GLOBALS['iptvos_test_token']], [$v['reset_url'], $v['reset_token']]);
+        $this->assertSame('', $this->view(['status' => 'suspended'], ['whmcsStatus' => 'Suspended'])['reset_url']);
+        $this->assertSame('', $this->view(['kind' => 'mag', 'portal' => 'http://tv.example.net/c/', 'mac_list' => '00:1A:79:00:00:01'])['reset_url'], 'a MAG box has no password');
     }
 
     public function testError(): void

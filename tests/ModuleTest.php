@@ -38,6 +38,8 @@ final class ModuleTest extends TestCase
         Whmcs::$version = null;
         Setting::$values = [];
         $_SESSION = [];
+        $_POST = [];
+        unset($_SERVER['REQUEST_METHOD']);
     }
 
     /** @return array<string,mixed> */
@@ -62,7 +64,7 @@ final class ModuleTest extends TestCase
         $this->assertSame('iptvos_Packages', $opts['package']['Loader']);
         $this->assertTrue(function_exists($opts['package']['Loader']));
         $this->assertTrue(function_exists($opts['package_monthly']['Loader']));
-        foreach (iptvos_AdminCustomButtonArray() + iptvos_ClientAreaCustomButtonArray() as $fn) {
+        foreach (iptvos_AdminCustomButtonArray() + iptvos_ClientAreaAllowedFunctions() as $fn) {
             $this->assertTrue(function_exists('iptvos_' . $fn), $fn);
         }
     }
@@ -206,9 +208,28 @@ final class ModuleTest extends TestCase
         }
         $this->panel->on('DELETE /lines/42', 200, ['deleted' => true])->on('GET /lines/42', 200, line(42));
         $p['password'] = 'Pass1234';
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST['token'] = $GLOBALS['iptvos_test_token'];
         foreach (['iptvos_UnsuspendAccount', 'iptvos_ChangePackage', 'iptvos_ChangePassword', 'iptvos_SyncFromPanel', 'iptvos_ResetPassword', 'iptvos_TerminateAccount'] as $fn) {
             $this->assertSame('success', $fn($p), $fn);
         }
+    }
+
+    public function testResetPasswordOnlyFromTheForm(): void
+    {
+        $p = $this->params();
+        $p['model']->serviceProperties->save(['Line ID' => '42']);
+        $this->panel->on('POST /lines/42/password', 200, line(42));
+        $_SERVER['REQUEST_METHOD'] = 'GET'; // WHMCS' button link, or a page elsewhere opening it
+        $_POST = [];
+        $this->assertStringContainsString('Reset password', iptvos_ResetPassword($p));
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST['token'] = 'not-the-session-token';
+        $this->assertStringContainsString('Reset password', iptvos_ResetPassword($p));
+        $this->assertSame([], $this->panel->writes(), 'no new password');
+        $_POST['token'] = $GLOBALS['iptvos_test_token'];
+        $this->assertSame('success', iptvos_ResetPassword($p));
+        $this->assertCount(1, $this->panel->writes());
     }
 
     public function testClientAreaInTheClientsLanguage(): void
@@ -228,7 +249,8 @@ final class ModuleTest extends TestCase
         $this->assertSame('Paquete (mensual)', $opts['package_monthly']['FriendlyName']);
         $this->assertSame('Caja MAG', $opts['kind']['Options']['mag']);
         $_SESSION = ['Language' => 'french'];
-        $this->assertSame(['Réinitialiser le mot de passe' => 'ResetPassword'], iptvos_ClientAreaCustomButtonArray());
+        $this->assertSame(['Réinitialiser le mot de passe' => 'ResetPassword'], iptvos_ClientAreaAllowedFunctions());
+        $this->assertFalse(function_exists('iptvos_ClientAreaCustomButtonArray'), 'no GET link for Reset password');
     }
 
     public function testTestConnectionRecordsTheModuleUpdate(): void

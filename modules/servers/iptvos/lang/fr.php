@@ -75,6 +75,8 @@ return [
     'client.powered' => 'Powered by IPTV OS',
     'client.not_ready' => 'La ligne n\'est pas encore prête.',
     'client.btn_reset' => 'Réinitialiser le mot de passe',
+    'client.reset_confirm' => 'Définir un nouveau mot de passe pour cette ligne ? Les appareils et applications connectés avec l\'ancien devront se reconnecter.',
+    'client.reset_form' => 'Utilisez le bouton « Réinitialiser le mot de passe » sur la page du service.',
 
     'status.active' => 'active',
     'status.expired' => 'expirée',

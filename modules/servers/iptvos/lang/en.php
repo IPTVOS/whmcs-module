@@ -77,6 +77,8 @@ return [
     'client.powered' => 'Powered by IPTV OS',
     'client.not_ready' => 'The line is not set up yet.',
     'client.btn_reset' => 'Reset password',
+    'client.reset_confirm' => 'Set a new password for this line? Devices and apps signed in with the old one have to sign in again.',
+    'client.reset_form' => 'Use the "Reset password" button on the service page.',
 
     // the line's status (client area and the admin's service tab)
     'status.active' => 'active',

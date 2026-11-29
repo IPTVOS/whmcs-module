@@ -66,6 +66,7 @@
       {if $t.qr}<div class="iptvos-ca__qr"><div class="iptvos-ca__qr-img" role="img" aria-label="{$lang.qr_alt|escape}">{$t.qr}</div><p>{$t.qr_text|escape}</p></div>{/if}
     </div>
     {/foreach}
+    {if $reset_url}<form class="iptvos-ca__reset" method="post" action="{$reset_url|escape}" onsubmit="return confirm(this.dataset.confirm)" data-confirm="{$lang.reset_confirm|escape}"><input type="hidden" name="token" value="{$reset_token|escape}"><button type="submit" class="iptvos-ca__btn iptvos-ca__btn--sm">{$lang.btn_reset|escape}</button></form>{/if}
   </section>
   {else}
   <div class="iptvos-ca__notice" role="status">{$icons.alert}<div><strong>{$lang.no_setup|escape}</strong><p><a href="{$support_url|escape}">{$lang.contact|escape}</a></p></div></div>

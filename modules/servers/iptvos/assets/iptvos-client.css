@@ -117,6 +117,7 @@
 .iptvos-ca__qr-img svg { display: block; width: 100%; height: auto; }
 .iptvos-ca__qr p { margin: 8px 0 0; color: var(--iptvos-ca-muted); font-size: 13px; line-height: 1.4; }
 
+.iptvos-ca__reset { margin: 12px 0 0; }
 .iptvos-ca__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: var(--iptvos-ca-muted); font-size: 13px; }
 .iptvos-ca__foot p { margin: 0; }
 .iptvos-ca__powered { opacity: .85; }

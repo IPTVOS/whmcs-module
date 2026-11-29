@@ -75,6 +75,8 @@ return [
     'client.powered' => 'Powered by IPTV OS',
     'client.not_ready' => 'Hat henüz kurulmadı.',
     'client.btn_reset' => 'Şifreyi sıfırla',
+    'client.reset_confirm' => 'Bu hat için yeni bir şifre belirlensin mi? Eski şifreyle giriş yapmış cihaz ve uygulamaların yeniden giriş yapması gerekir.',
+    'client.reset_form' => 'Hizmet sayfasındaki "Şifreyi sıfırla" düğmesini kullanın.',
 
     'status.active' => 'aktif',
     'status.expired' => 'süresi dolmuş',

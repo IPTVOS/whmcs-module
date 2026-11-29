@@ -245,8 +245,14 @@ function iptvos_SyncFromPanel(array $params): string
     return iptvos_call($params, 'sync', static fn (Provisioner $p, Service $s): string => $p->sync($s));
 }
 
-/** @return array<string,string> */
-function iptvos_ClientAreaCustomButtonArray(): array
+/**
+ * The client area may call ResetPassword, but WHMCS shows no button for it:
+ * WHMCS' buttons are links (GET, no token), and a page elsewhere could open
+ * one for a signed-in client. The service page has a form instead (overview.tpl).
+ *
+ * @return array<string,string>
+ */
+function iptvos_ClientAreaAllowedFunctions(): array
 {
     return [Lang::forClient()->t('client.btn_reset') => 'ResetPassword'];
 }
@@ -254,7 +260,11 @@ function iptvos_ClientAreaCustomButtonArray(): array
 /** @param array<string,mixed> $params */
 function iptvos_ResetPassword(array $params): string
 {
-    return iptvos_call($params, 'reset-password', static fn (Provisioner $p, Service $s): string => $p->resetPassword($s), Lang::forClient($params));
+    $l = Lang::forClient($params);
+    if (strtoupper(Value::str($_SERVER['REQUEST_METHOD'] ?? null)) !== 'POST' || !Whmcs::tokenOk($_POST['token'] ?? null)) {
+        return $l->t('client.reset_form');
+    }
+    return iptvos_call($params, 'reset-password', static fn (Provisioner $p, Service $s): string => $p->resetPassword($s), $l);
 }
 
 /**

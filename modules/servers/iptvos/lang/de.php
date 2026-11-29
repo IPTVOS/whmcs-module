@@ -75,6 +75,8 @@ return [
     'client.powered' => 'Powered by IPTV OS',
     'client.not_ready' => 'Die Line ist noch nicht eingerichtet.',
     'client.btn_reset' => 'Passwort zurücksetzen',
+    'client.reset_confirm' => 'Ein neues Passwort für diese Line setzen? Geräte und Apps mit dem alten Passwort müssen sich neu anmelden.',
+    'client.reset_form' => 'Nutze die Schaltfläche „Passwort zurücksetzen“ auf der Seite des Dienstes.',
 
     'status.active' => 'aktiv',
     'status.expired' => 'abgelaufen',
