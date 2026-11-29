@@ -39,6 +39,7 @@ return [
     'setup.connect_title' => 'Connect your panel',
     'setup.url' => 'Panel address',
     'setup.url_help' => 'The address you sign in to your panel with.',
+    'setup.http_warning' => 'This address has no https: WHMCS sends the API key unencrypted with every call, and anyone on the way can read it. Use the panel\'s https address.',
     'setup.key' => 'API key',
     'setup.key_help' => 'Panel › Account › API keys, preset "WHMCS".',
     'setup.connect' => 'Connect',

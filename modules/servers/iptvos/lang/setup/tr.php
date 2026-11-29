@@ -37,6 +37,7 @@ return [
     'setup.connect_title' => 'Panelinizi bağlayın',
     'setup.url' => 'Panel adresi',
     'setup.url_help' => 'Panelinize giriş yaptığınız adres.',
+    'setup.http_warning' => 'Bu adreste https yok: WHMCS API anahtarını her çağrıda şifrelemeden gönderir ve yoldaki herkes onu okuyabilir. Panelin https adresini kullanın.',
     'setup.key' => 'API anahtarı',
     'setup.key_help' => 'Panel › Hesap › API anahtarları, "WHMCS" şablonu.',
     'setup.connect' => 'Bağlan',

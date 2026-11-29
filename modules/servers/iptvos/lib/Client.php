@@ -447,7 +447,10 @@ final class Client
         $headers = ['Authorization' => 'Bearer ' . $this->apiKey, 'Accept' => 'application/zip', 'User-Agent' => 'IPTVOS-WHMCS/' . Module::VERSION];
         $secrets = [$this->apiKey];
         try {
-            $res = $this->transport->send('GET', $url, $headers, null, max($this->timeout, 60));
+            $res = $this->transport->send('GET', $url, $headers, null, max($this->timeout, 60), $maxBytes);
+        } catch (TooLarge $e) {
+            $this->logCall('module-download', 'GET ' . $url, 'stopped: ' . $e->getMessage(), $secrets);
+            throw new ApiError('too_large', $this->lang->t('api.too_large', ['max' => intdiv($maxBytes, 1 << 20)]));
         } catch (TransportError $e) {
             $this->logCall('module-download', 'GET ' . $url, 'no answer: ' . $e->getMessage(), $secrets);
             throw new ApiError('network', $this->lang->t('api.no_answer', ['error' => $e->getMessage()]));

@@ -37,6 +37,7 @@ return [
     'setup.connect_title' => 'Connecter votre panneau',
     'setup.url' => 'Adresse du panneau',
     'setup.url_help' => 'L\'adresse avec laquelle vous vous connectez à votre panneau.',
+    'setup.http_warning' => 'Cette adresse n\'a pas de https : WHMCS envoie la clé API en clair à chaque appel, et n\'importe qui sur le trajet peut la lire. Utilisez l\'adresse https du panneau.',
     'setup.key' => 'Clé API',
     'setup.key_help' => 'Panneau › Compte › Clés API, modèle « WHMCS ».',
     'setup.connect' => 'Connecter',

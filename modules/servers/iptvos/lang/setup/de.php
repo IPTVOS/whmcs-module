@@ -37,6 +37,7 @@ return [
     'setup.connect_title' => 'Panel verbinden',
     'setup.url' => 'Adresse des Panels',
     'setup.url_help' => 'Die Adresse, unter der Sie sich im Panel anmelden.',
+    'setup.http_warning' => 'Diese Adresse hat kein https: WHMCS schickt den API-Schlüssel bei jedem Aufruf unverschlüsselt, und jeder auf dem Weg kann ihn lesen. Nutze die https-Adresse des Panels.',
     'setup.key' => 'API-Key',
     'setup.key_help' => 'Panel › Konto › API-Keys, Vorlage „WHMCS“.',
     'setup.connect' => 'Verbinden',

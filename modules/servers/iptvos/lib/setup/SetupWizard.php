@@ -691,6 +691,10 @@ final class SetupWizard
         if ($ping !== []) {
             $form .= ' ' . $this->chip('ok', $l->t('setup.connected_ms', ['ms' => Value::int($s['ms'] ?? null)]));
         }
+        if (str_starts_with(strtolower($base), 'http://')) {
+            // no TLS: every call carries the key unencrypted
+            $form .= '<div class="alert alert-warning" style="margin:16px 0 0"><i class="fas fa-exclamation-triangle"></i> ' . $this->e($l->t('setup.http_warning')) . '</div>';
+        }
         $out .= $this->panel($l->t('setup.connect_title'), $this->form('connect', 'connect', $form));
         $next = '';
         if ($ping !== []) {

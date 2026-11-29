@@ -35,8 +35,12 @@ final class FakePanel implements Transport
         return $this;
     }
 
-    public function send(string $method, string $url, array $headers, ?string $body, int $timeout): Response
+    /** @var list<int> the maxBytes of each request */
+    public array $limits = [];
+
+    public function send(string $method, string $url, array $headers, ?string $body, int $timeout, int $maxBytes = 0): Response
     {
+        $this->limits[] = $maxBytes;
         $path = (string) preg_replace('~^https?://[^/]+(/.*?)?/api/v1~', '', $url);
         $route = $method . ' ' . (string) strtok($path, '?');
         $this->requests[] = [
@@ -50,6 +54,9 @@ final class FakePanel implements Transport
         $next = count($queue) > 1 ? array_shift($this->routes[$route]) : $queue[0];
         if ($next instanceof TransportError) {
             throw $next;
+        }
+        if ($maxBytes > 0 && strlen($next->body) > $maxBytes) {
+            throw new \IptvOs\Whmcs\TooLarge('Maximum file size exceeded'); // as cURL stops it
         }
         return $next;
     }

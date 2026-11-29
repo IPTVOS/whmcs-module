@@ -182,6 +182,20 @@ final class ClientTest extends TestCase
         }
     }
 
+    public function testDownloadStopsAtTheLimit(): void
+    {
+        $p = (new FakePanel())->on('GET /whmcs-module/download', 200, ['zip' => str_repeat('x', 200)]);
+        try {
+            $this->client($p)->downloadModule(100);
+            $this->fail('a download over the limit');
+        } catch (ApiError $e) {
+            $this->assertSame('too_large', $e->errorCode);
+            $this->assertSame('The download is larger than 0 MB', $e->getMessage());
+        }
+        $this->assertSame([100], $p->limits, 'the transport is told the limit: cURL stops there');
+        $this->assertSame('{"zip":"x"}', $this->client((new FakePanel())->on('GET /whmcs-module/download', 200, ['zip' => 'x']))->downloadModule(100));
+    }
+
     public function testMaskGoEscapes(): void
     {
         $portal = 'https://tv.example.com/p/?a=1&b=Zx81kq';

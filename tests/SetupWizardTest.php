@@ -194,6 +194,16 @@ final class SetupWizardTest extends TestCase
         $this->assertSame([], Capsule::$tables['tblservers'] ?? [], 'nothing saved in WHMCS yet');
     }
 
+    public function testAnAddressWithoutHttpsIsWarnedAbout(): void
+    {
+        $this->connected();
+        $this->assertStringNotContainsString('This address has no https', $this->get('connect'));
+        $this->panel->on('GET /ping', 200, $this->ping());
+        $this->post('connect', 'connect', ['url' => 'http://panel.example.com', 'key' => self::KEY]);
+        $this->flash();
+        $this->assertStringContainsString('This address has no https: WHMCS sends the API key unencrypted with every call', $this->get('connect'));
+    }
+
     public function testAllowListResults(): void
     {
         $this->connected(['allowed_ips' => []]);

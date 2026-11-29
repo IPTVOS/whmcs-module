@@ -136,7 +136,7 @@ final class UpdatePageTest extends TestCase
             {
             }
 
-            public function send(string $method, string $url, array $headers, ?string $body, int $timeout): Response
+            public function send(string $method, string $url, array $headers, ?string $body, int $timeout, int $maxBytes = 0): Response
             {
                 $r = $this->panel->send($method, $url, $headers, $body, $timeout);
                 return str_ends_with($url, '/whmcs-module/download') ? new Response(200, ['content-type' => 'application/zip'], $this->zip) : $r;

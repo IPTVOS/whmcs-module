@@ -18,7 +18,12 @@ final class Response
 }
 
 /** No answer at all: DNS, connection, TLS, timeout. */
-final class TransportError extends \RuntimeException
+class TransportError extends \RuntimeException
+{
+}
+
+/** The answer is longer than the caller takes: stopped while it came. */
+final class TooLarge extends TransportError
 {
 }
 
@@ -26,14 +31,15 @@ interface Transport
 {
     /**
      * @param array<string,string> $headers
+     * @param int $maxBytes the longest body taken (0 = any)
      * @throws TransportError
      */
-    public function send(string $method, string $url, array $headers, ?string $body, int $timeout): Response;
+    public function send(string $method, string $url, array $headers, ?string $body, int $timeout, int $maxBytes = 0): Response;
 }
 
 final class CurlTransport implements Transport
 {
-    public function send(string $method, string $url, array $headers, ?string $body, int $timeout): Response
+    public function send(string $method, string $url, array $headers, ?string $body, int $timeout, int $maxBytes = 0): Response
     {
         $ch = curl_init($url);
         if ($ch === false) {
@@ -65,10 +71,26 @@ final class CurlTransport implements Transport
         if ($body !== null) {
             curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
         }
+        $over = false;
+        if ($maxBytes > 0) {
+            // a Content-Length above it is refused at once, a longer body stopped as it comes
+            curl_setopt_array($ch, [
+                CURLOPT_MAXFILESIZE => $maxBytes,
+                CURLOPT_NOPROGRESS => false,
+                CURLOPT_PROGRESSFUNCTION => static function ($ch, $total, int|float $now) use ($maxBytes, &$over): int {
+                    $over = $over || $now > $maxBytes;
+                    return $over ? 1 : 0;
+                },
+            ]);
+        }
         $out = curl_exec($ch);
         if ($out === false) {
             $err = curl_error($ch);
+            $no = curl_errno($ch);
             curl_close($ch);
+            if ($over || $no === CURLE_FILESIZE_EXCEEDED) {
+                throw new TooLarge($err !== '' ? $err : 'too large');
+            }
             throw new TransportError($err !== '' ? $err : 'no answer');
         }
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
