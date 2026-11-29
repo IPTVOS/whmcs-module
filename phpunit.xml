@@ -13,4 +13,10 @@
       <directory>tests</directory>
     </testsuite>
   </testsuites>
+  <!-- the coverage gate of test.sh: the shared library of both modules -->
+  <source>
+    <include>
+      <directory suffix=".php">modules/servers/iptvos/lib</directory>
+    </include>
+  </source>
 </phpunit>

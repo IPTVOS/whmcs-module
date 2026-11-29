@@ -1,0 +1,106 @@
+<?php
+// WHMCS 9 as the module uses it, for PHPStan only (never loaded): the global
+// functions, Capsule (Illuminate's database 9 behind WHMCS' facade), the
+// settings and the version. Only what the module calls; a call to anything
+// else fails the analysis until it is added here, checked against WHMCS'
+// developer docs (developers.whmcs.com) and its 9.x source.
+
+namespace {
+    /**
+     * @param array<string,mixed> $values
+     * @return array<string,mixed>
+     */
+    function localAPI(string $command, array $values = [], ?string $adminUser = null): array {}
+
+    /**
+     * @param string|array<mixed> $requestString
+     * @param string|array<mixed> $responseData
+     * @param string|array<mixed> $processedData
+     * @param list<string> $replaceVars
+     */
+    function logModuleCall(string $module, string $action, $requestString, $responseData, $processedData = '', array $replaceVars = []): void {}
+}
+
+namespace WHMCS {
+    class Application
+    {
+        public static function getInstance(): self {}
+
+        public function getVersion(): Version\SemanticVersion {}
+    }
+}
+
+namespace WHMCS\Version {
+    class SemanticVersion
+    {
+        public function getCanonical(): string {}
+    }
+}
+
+namespace WHMCS\Config {
+    class Setting
+    {
+        /** @return string|null */
+        public static function getValue(string $setting) {}
+    }
+}
+
+namespace WHMCS\Database {
+    class Capsule
+    {
+        public static function table(string $table): \Illuminate\Database\Query\Builder {}
+
+        public static function schema(): \Illuminate\Database\Schema\Builder {}
+    }
+}
+
+namespace Illuminate\Database\Query {
+    class Builder
+    {
+        public function join(string $table, string $first, ?string $operator = null, ?string $second = null): static {}
+
+        public function where(string $column, mixed $operator = null, mixed $value = null): static {}
+
+        public function max(string $column): mixed {}
+
+        public function value(string $column): mixed {}
+
+        public function count(string $columns = '*'): int {}
+
+        /** @param array<string,mixed> $values */
+        public function insert(array $values): bool {}
+    }
+}
+
+namespace Illuminate\Database\Schema {
+    class Builder
+    {
+        public function hasTable(string $table): bool {}
+
+        /** @param \Closure(Blueprint):void $callback */
+        public function create(string $table, \Closure $callback): void {}
+    }
+
+    class Blueprint
+    {
+        public function increments(string $column): ColumnDefinition {}
+
+        public function dateTime(string $column, int $precision = 0): ColumnDefinition {}
+
+        public function string(string $column, ?int $length = null): ColumnDefinition {}
+
+        public function text(string $column): ColumnDefinition {}
+
+        public function unsignedInteger(string $column, bool $autoIncrement = false): ColumnDefinition {}
+
+        /** @param string|list<string> $columns */
+        public function index($columns, ?string $name = null): mixed {}
+    }
+
+    class ColumnDefinition
+    {
+        public function nullable(bool $value = true): static {}
+
+        public function default(mixed $value): static {}
+    }
+}
