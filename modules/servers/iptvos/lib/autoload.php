@@ -1,8 +1,13 @@
 <?php
-// No Composer inside WHMCS: the module's classes, loaded in order.
+// No Composer inside WHMCS: the classes of both modules (the server module
+// and the addon load this), in order.
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/Value.php';
+require_once __DIR__ . '/Lang.php';
+require_once __DIR__ . '/Whmcs.php';
+require_once __DIR__ . '/Requirements.php';
 require_once __DIR__ . '/Http.php';
 require_once __DIR__ . '/Mask.php';
 require_once __DIR__ . '/Service.php';
@@ -10,3 +15,6 @@ require_once __DIR__ . '/Client.php';
 require_once __DIR__ . '/Qr.php';
 require_once __DIR__ . '/Provisioner.php';
 require_once __DIR__ . '/WhmcsStore.php';
+require_once __DIR__ . '/Activity.php';
+require_once __DIR__ . '/Migrations.php';
+require_once __DIR__ . '/ModuleCall.php';

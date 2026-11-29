@@ -38,6 +38,9 @@ final class Client
      * answer of this call is this call's own result.)
      */
     public bool $replayed = false;
+    /** The Idempotency-Key of the last write, for the activity ("" before one). */
+    public string $lastIdempotencyKey = '';
+    private Lang $lang;
 
     /**
      * @param callable(string,string,string,array<string>):void|null $log  action, request, response, secrets to mask
@@ -51,8 +54,10 @@ final class Client
         private int $timeout = 30,
         private int $retries = 2,
         ?callable $sleep = null,
+        ?Lang $lang = null,
     ) {
         $this->log = $log;
+        $this->lang = $lang ?? Lang::get('en');
         $this->sleep = $sleep ?? static function (int $s): void {
             sleep($s);
         };
@@ -93,7 +98,7 @@ final class Client
     /** @return list<array<string,mixed>> */
     public function packages(): array
     {
-        return $this->call('GET', '/packages', 'packages')['packages'] ?? [];
+        return Value::maps($this->call('GET', '/packages', 'packages')['packages'] ?? null);
     }
 
     /** @return array<string,mixed> */
@@ -105,7 +110,7 @@ final class Client
     /** @return list<array<string,mixed>> */
     public function findLines(string $field, string $value): array
     {
-        return $this->call('GET', '/lines?' . http_build_query([$field => $value]), 'find-lines')['lines'] ?? [];
+        return Value::maps($this->call('GET', '/lines?' . http_build_query([$field => $value]), 'find-lines')['lines'] ?? null);
     }
 
     /** @return array<string,mixed> */
@@ -189,6 +194,7 @@ final class Client
         }
         if ($idemKey !== null) {
             $headers['Idempotency-Key'] = $idemKey;
+            $this->lastIdempotencyKey = $idemKey;
         }
         $retryable = $method === 'GET' || $idemKey !== null;
         $secrets = [$this->apiKey];
@@ -208,10 +214,11 @@ final class Client
                     ($this->sleep)($attempt + 1);
                     continue;
                 }
-                throw new ApiError('network', 'The panel did not answer (' . $e->getMessage() . ')');
+                throw new ApiError('network', $this->lang->t('api.no_answer', ['error' => $e->getMessage()]));
             }
-            $data = json_decode($res->body, true);
-            if (is_array($data)) {
+            $raw = json_decode($res->body, true);
+            $data = is_array($raw) ? Value::map($raw) : null;
+            if ($data !== null) {
                 foreach (['password', 'portal'] as $k) {
                     if (isset($data[$k]) && is_string($data[$k]) && $data[$k] !== '') {
                         $secrets[] = $data[$k];
@@ -221,14 +228,15 @@ final class Client
             $this->logCall($action, $request, 'HTTP ' . $res->status . "\n\n" . $res->body, $secrets);
 
             if ($res->status >= 200 && $res->status < 300) {
-                if (!is_array($data)) {
-                    throw new ApiError('bad_answer', 'The panel answered something that is not JSON (is the hostname the panel?)', $res->status);
+                if ($data === null) {
+                    throw new ApiError('bad_answer', $this->lang->t('api.not_json'), $res->status);
                 }
                 $this->replayed = $attempt === 0 && ($res->headers['idempotent-replayed'] ?? '') === 'true';
                 return $data;
             }
-            $code = is_array($data) && isset($data['error']['code']) && is_string($data['error']['code']) ? $data['error']['code'] : '';
-            $msg = is_array($data) && isset($data['error']['message']) && is_string($data['error']['message']) ? $data['error']['message'] : '';
+            $error = Value::map($data['error'] ?? null);
+            $code = isset($error['code']) && is_string($error['code']) ? $error['code'] : '';
+            $msg = isset($error['message']) && is_string($error['message']) ? $error['message'] : '';
             if ($again && (in_array($res->status, self::RETRY_STATUS, true) || $code === 'idempotency_in_progress')) {
                 ($this->sleep)($attempt + 1);
                 continue;
@@ -244,9 +252,9 @@ final class Client
                 };
             }
             if ($msg === '') {
-                $msg = $res->status === 404 && !is_array($data)
-                    ? 'Not found (is this an IPTV OS panel with the Reseller API, version 1.1 or newer?)'
-                    : 'The panel answered HTTP ' . $res->status;
+                $msg = $res->status === 404 && $data === null
+                    ? $this->lang->t('api.not_found')
+                    : $this->lang->t('api.http', ['status' => $res->status]);
             }
             throw new ApiError($code, $msg, $res->status);
         }

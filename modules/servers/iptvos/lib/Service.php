@@ -52,7 +52,7 @@ final class Settings
         $v = [];
         $i = 1;
         foreach (array_keys(self::OPTIONS) as $name) {
-            $v[$name] = trim((string) ($params['configoption' . $i++] ?? ''));
+            $v[$name] = trim(Value::str($params['configoption' . $i++] ?? null));
         }
         $packages = [];
         foreach (['package', 'package_monthly', 'package_quarterly', 'package_semiannually', 'package_annually'] as $p) {
@@ -64,7 +64,7 @@ final class Settings
             str_starts_with(strtolower($v['username_style']), 'email') => 'email',
             default => 'whmcs',
         };
-        return new self($packages, $kind, $style, in_array(strtolower($v['trial']), ['on', 'yes', '1', 'true'], true));
+        return new self($packages, $kind, $style, Value::bool($v['trial']));
     }
 
     /** A dropdown's value: the package id ("12"), or "12|Gold" as older WHMCS store it. */

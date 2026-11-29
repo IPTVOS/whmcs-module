@@ -14,6 +14,7 @@ final class Provisioner
 
     /** @var callable():int */
     private $clock;
+    private Lang $lang;
 
     /** @param callable():int|null $clock unix time, the Idempotency-Key without an invoice */
     public function __construct(
@@ -22,8 +23,15 @@ final class Provisioner
         /** Makes the random usernames: the same for a service on every retry. */
         private string $secret,
         ?callable $clock = null,
+        ?Lang $lang = null,
     ) {
         $this->clock = $clock ?? static fn (): int => time();
+        $this->lang = $lang ?? Lang::get('en');
+    }
+
+    public function client(): Client
+    {
+        return $this->client;
     }
 
     /** whmcs:<serviceid>:<action>:<invoiceid|ts> */
@@ -40,43 +48,43 @@ final class Provisioner
         } catch (ApiError $e) {
             return ['success' => false, 'error' => $e->forWhmcs()];
         }
-        $api = (int) ($p['api_version'] ?? 0);
+        $api = Value::int($p['api_version'] ?? null);
         if ($api < Module::API_VERSION) {
-            return ['success' => false, 'error' => 'The panel speaks API v' . $api . ', this module needs v' . Module::API_VERSION
-                . '. Update the panel, or use the module the panel offers (Account › API keys › WHMCS module).'];
+            return ['success' => false, 'error' => $this->lang->t('test.api_old', ['api' => $api, 'need' => Module::API_VERSION])];
         }
-        $scopes = is_array($p['scopes'] ?? null) ? $p['scopes'] : [];
+        $scopes = Value::strings($p['scopes'] ?? null);
         $missing = array_values(array_diff(['lines:read', 'lines:write', 'packages:read'], $scopes));
         if ($missing !== [] && !in_array('account:admin', $scopes, true)) {
-            return ['success' => false, 'error' => 'The API key lacks the scopes ' . implode(', ', $missing)
-                . '. Create a key with the "WHMCS / provisioning" preset in the panel (Account › API keys).'];
+            return ['success' => false, 'error' => $this->lang->t('test.scopes', ['scopes' => implode(', ', $missing)])];
         }
         return ['success' => true, 'error' => ''];
     }
 
     /**
-     * The packages for the product's dropdowns.
+     * The packages for the product's dropdowns: id → label (PHP makes the
+     * ids int keys).
      *
-     * @return array<string,string>
+     * @return array<int|string,string>
      */
     public function packageOptions(bool $withNone): array
     {
-        $out = $withNone ? ['0' => '— as "Package" —'] : [];
+        $l = $this->lang;
+        $out = $withNone ? ['0' => $l->t('pkg.as_package')] : [];
         foreach ($this->client->packages() as $p) {
             if (empty($p['enabled'])) {
                 continue;
             }
-            $conn = (int) ($p['max_connections'] ?? 0);
-            $len = !empty($p['is_trial']) && ($p['trial_hours'] ?? null) !== null
-                ? $p['trial_hours'] . ' h trial'
-                : ($p['duration_days'] ?? 0) . ' days' . (!empty($p['is_trial']) ? ' trial' : '');
-            $out[(string) $p['id']] = sprintf(
-                '%s – %s, %s, %d credits',
-                (string) $p['name'],
-                $len,
-                $conn === 0 ? 'unlimited connections' : ($conn === 1 ? '1 connection' : $conn . ' connections'),
-                (int) ($p['credits'] ?? 0),
-            );
+            $conn = Value::int($p['max_connections'] ?? null);
+            $trial = !empty($p['is_trial']);
+            $len = $trial && ($p['trial_hours'] ?? null) !== null
+                ? $l->t('pkg.trial_hours', ['hours' => Value::int($p['trial_hours'])])
+                : $l->t($trial ? 'pkg.days_trial' : 'pkg.days', ['days' => Value::int($p['duration_days'] ?? null)]);
+            $out[Value::str($p['id'] ?? null)] = $l->t('pkg.option', [
+                'name' => Value::str($p['name'] ?? null),
+                'length' => $len,
+                'connections' => $conn === 0 ? $l->t('pkg.conn_unlimited') : ($conn === 1 ? $l->t('pkg.conn_one') : $l->t('pkg.conn_n', ['n' => $conn])),
+                'credits' => Value::int($p['credits'] ?? null),
+            ]);
         }
         return $out;
     }
@@ -98,7 +106,7 @@ final class Provisioner
             }
             $package = $s->settings->packageFor($s->cycle);
             if ($package <= 0) {
-                return 'No package is chosen in the product\'s Module Settings.';
+                return $this->lang->t('err.no_package');
             }
             $body = [
                 'package_id' => $package,
@@ -110,13 +118,13 @@ final class Provisioner
             if ($s->settings->kind === 'mag') {
                 $mac = self::mac($s->mac);
                 if ($mac === '') {
-                    return 'A MAG line needs the box\'s MAC address (configurable option or custom field "MAC address").';
+                    return $this->lang->t('err.mac');
                 }
                 $body['mac'] = $mac;
             } else {
                 $username = $this->username($s);
                 if (!preg_match(self::USERNAME, $username)) {
-                    return 'The username "' . $username . '" is not allowed in the panel (letters, digits and _ . @ -, at most 64).';
+                    return $this->lang->t('err.username', ['username' => $username]);
                 }
                 $password = self::validPassword($s->password) ? $s->password : self::randomPassword();
                 // saved first: a retry of this call sends the same request
@@ -132,7 +140,7 @@ final class Provisioner
             } catch (ApiError $e) {
                 if ($e->errorCode === 'username_taken' && $s->settings->usernameStyle === 'email') {
                     // nothing was kept for the key: it may carry the other name
-                    $body['username'] = substr($body['username'], 0, 50) . '.' . $s->id;
+                    $body['username'] = substr(Value::str($body['username'] ?? null), 0, 50) . '.' . $s->id;
                     $this->store->saveCredentials($s->id, $body['username'], $password);
                     $line = $this->client->createLine($body, $key);
                 } elseif ($e->errorCode === 'external_ref_taken') {
@@ -145,9 +153,10 @@ final class Provisioner
                     throw $e;
                 }
             }
-            $this->store->saveLineId($s->id, (int) $line['id']);
-            if (($line['username'] ?? '') !== '' && $line['username'] !== ($body['username'] ?? null)) {
-                $this->store->saveCredentials($s->id, (string) $line['username'], $password !== '' ? $password : $s->password);
+            $this->store->saveLineId($s->id, Value::int($line['id'] ?? null));
+            $username = Value::str($line['username'] ?? null);
+            if ($username !== '' && $username !== ($body['username'] ?? null)) {
+                $this->store->saveCredentials($s->id, $username, $password !== '' ? $password : $s->password);
             }
             return 'success';
         } catch (ApiError $e) {
@@ -199,14 +208,14 @@ final class Provisioner
     public function renew(Service $s): string
     {
         if ($s->settings->trial) {
-            return 'This is a trial product: trial lines are not renewed.';
+            return $this->lang->t('err.trial_renew');
         }
         return $this->withLine($s, function (int $id) use ($s): string {
             $package = $s->settings->packageFor($s->cycle);
             $invoice = $this->store->paidInvoiceId($s->id);
             $this->client->renew($id, $package > 0 ? $package : null, $this->idempotencyKey($s, 'renew', $invoice));
             if ($this->client->replayed && $invoice !== null) {
-                return 'Already renewed for invoice #' . $invoice . ': the panel did not charge or extend again.';
+                return $this->lang->t('err.renewed', ['invoice' => $invoice]);
             }
             return 'success';
         });
@@ -217,7 +226,7 @@ final class Provisioner
         return $this->withLine($s, function (int $id) use ($s): string {
             $package = $s->settings->packageFor($s->cycle);
             if ($package <= 0) {
-                return 'No package is chosen in the product\'s Module Settings.';
+                return $this->lang->t('err.no_package');
             }
             $this->client->changePackage($id, $package, $this->idempotencyKey($s, 'change-package'));
             return 'success';
@@ -227,7 +236,7 @@ final class Provisioner
     public function changePassword(Service $s): string
     {
         if (!self::validPassword($s->password)) {
-            return 'The panel does not take this password: 4 to 72 characters, without / ? # & or spaces.';
+            return $this->lang->t('err.password');
         }
         return $this->withLine($s, function (int $id) use ($s): string {
             $this->client->setPassword($id, $s->password, $this->idempotencyKey($s, 'password'));
@@ -241,7 +250,7 @@ final class Provisioner
         return $this->withLine($s, function (int $id) use ($s): string {
             $password = self::randomPassword();
             $line = $this->client->setPassword($id, $password, $this->idempotencyKey($s, 'password'));
-            $this->store->saveCredentials($s->id, (string) ($line['username'] ?? $s->username), $password);
+            $this->store->saveCredentials($s->id, Value::str($line['username'] ?? null, $s->username), $password);
             return 'success';
         });
     }
@@ -264,11 +273,12 @@ final class Provisioner
             $line ??= $this->findByRef($s);
             if ($line === null) {
                 $this->store->saveLineId($s->id, null);
-                return 'The panel has no line for this service (external_ref ' . $s->externalRef() . ').';
+                return $this->lang->t('err.no_line_ref', ['ref' => $s->externalRef()]);
             }
-            $this->store->saveLineId($s->id, (int) $line['id']);
-            if (($line['username'] ?? '') !== '' && $line['username'] !== $s->username) {
-                $this->store->saveCredentials($s->id, (string) $line['username'], $s->password);
+            $this->store->saveLineId($s->id, Value::int($line['id'] ?? null));
+            $username = Value::str($line['username'] ?? null);
+            if ($username !== '' && $username !== $s->username) {
+                $this->store->saveCredentials($s->id, $username, $s->password);
             }
             return 'success';
         } catch (ApiError $e) {
@@ -286,36 +296,43 @@ final class Provisioner
         try {
             $id = $this->lineId($s);
             if ($id === null) {
-                return ['error' => 'The line is not set up yet.'];
+                return ['error' => $this->lang->t('client.not_ready')];
             }
             $line = $this->client->getLine($id);
             $a = $this->client->access($id);
         } catch (ApiError $e) {
             return ['error' => $e->getMessage()];
         }
-        $vars = [
+        $status = Value::str($line['status'] ?? null);
+        $expired = !empty($line['expired']);
+        $kind = Value::str($a['kind'] ?? $line['kind'] ?? null, 'line');
+        $portal = Value::str($a['portal'] ?? $a['portal_shared'] ?? null);
+        $m3u = Value::str($a['m3u'] ?? null);
+        $m3uPlus = Value::str($a['m3u_plus'] ?? null);
+        $macs = Value::strings($line['macs'] ?? null);
+        $qr = $kind === 'mag' ? $portal : ($m3uPlus !== '' ? $m3uPlus : $m3u);
+        return [
             'error' => '',
-            'kind' => (string) ($a['kind'] ?? $line['kind'] ?? 'line'),
-            'status' => (string) ($line['status'] ?? ''),
-            'expired' => !empty($line['expired']),
-            'expires' => self::date($line['exp_date'] ?? null),
-            'package' => (string) ($line['package_name'] ?? ''),
-            'max_connections' => (int) ($line['max_connections'] ?? 0),
-            'server' => (string) ($a['server'] ?? ''),
-            'username' => (string) ($a['username'] ?? $line['username'] ?? ''),
-            'password' => (string) ($a['password'] ?? ''),
-            'm3u' => (string) ($a['m3u'] ?? ''),
-            'm3u_plus' => (string) ($a['m3u_plus'] ?? ''),
-            'enigma2' => (string) ($a['enigma2'] ?? ''),
-            'enigma2_script' => (string) ($a['enigma2_script'] ?? ''),
-            'player_api' => (string) ($a['player_api'] ?? ''),
-            'portal' => (string) ($a['portal'] ?? $a['portal_shared'] ?? ''),
-            'macs' => is_array($line['macs'] ?? null) ? array_values(array_map('strval', $line['macs'])) : [],
+            'kind' => $kind,
+            'status' => $status,
+            'status_text' => $this->status($status, $expired),
+            'expired' => $expired,
+            'expires' => $this->date($line['exp_date'] ?? null),
+            'package' => Value::str($line['package_name'] ?? null),
+            'max_connections' => Value::int($line['max_connections'] ?? null),
+            'server' => Value::str($a['server'] ?? null),
+            'username' => Value::str($a['username'] ?? $line['username'] ?? null),
+            'password' => Value::str($a['password'] ?? null),
+            'm3u' => $m3u,
+            'm3u_plus' => $m3uPlus,
+            'enigma2' => Value::str($a['enigma2'] ?? null),
+            'enigma2_script' => Value::str($a['enigma2_script'] ?? null),
+            'player_api' => Value::str($a['player_api'] ?? null),
+            'portal' => $portal,
+            'macs' => $macs,
+            'mac_list' => implode(', ', $macs),
+            'qr_svg' => $qr !== '' ? Qr::svg($qr, 180) : '',
         ];
-        $vars['mac_list'] = implode(', ', $vars['macs']);
-        $qr = $vars['kind'] === 'mag' ? $vars['portal'] : ($vars['m3u_plus'] !== '' ? $vars['m3u_plus'] : $vars['m3u']);
-        $vars['qr_svg'] = $qr !== '' ? Qr::svg($qr, 180) : '';
-        return $vars;
     }
 
     /**
@@ -325,43 +342,42 @@ final class Provisioner
      */
     public function adminFields(Service $s): array
     {
+        $l = $this->lang;
         $h = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
         try {
             $id = $this->store->lineId($s->id);
             if ($id === null) {
-                return ['Panel line' => 'None yet. "Sync from panel" finds a line whose external_ref is ' . $h($s->externalRef()) . '.'];
+                return [$l->t('admin.line') => $h($l->t('admin.none_yet', ['ref' => $s->externalRef()]))];
             }
             $line = $this->client->getLine($id);
         } catch (ApiError $e) {
-            return ['Panel line' => '<span style="color:#c00">' . $h($e->forWhmcs()) . '</span>'];
+            return [$l->t('admin.line') => '<span style="color:#c00">' . $h($e->forWhmcs()) . '</span>'];
         }
-        $status = (string) ($line['status'] ?? '');
-        if (!empty($line['expired']) && $status === 'active') {
-            $status = 'expired';
-        }
-        $conn = (int) ($line['max_connections'] ?? 0);
+        $lineId = Value::int($line['id'] ?? null);
+        $conn = Value::int($line['max_connections'] ?? null);
         $f = [
-            'Panel line' => '#' . (int) $line['id'] . ' ' . $h((string) ($line['username'] ?? '')) . ' (' . $h((string) ($line['kind'] ?? '')) . ')',
-            'Panel status' => $h($status),
-            'Panel expiry' => $h(self::date($line['exp_date'] ?? null)),
-            'Panel package' => $h((string) ($line['package_name'] ?? '')) . (!empty($line['is_trial']) ? ' (trial)' : ''),
-            'Connections' => $conn === 0 ? 'unlimited' : (string) $conn,
+            $l->t('admin.line') => '#' . $lineId . ' ' . $h(Value::str($line['username'] ?? null)) . ' (' . $h(Value::str($line['kind'] ?? null)) . ')',
+            $l->t('admin.status') => $h($this->status(Value::str($line['status'] ?? null), !empty($line['expired']))),
+            $l->t('admin.expiry') => $h($this->date($line['exp_date'] ?? null)),
+            $l->t('admin.package') => $h(Value::str($line['package_name'] ?? null)) . (!empty($line['is_trial']) ? ' ' . $h($l->t('admin.trial')) : ''),
+            $l->t('admin.connections') => $conn === 0 ? $h($l->t('admin.unlimited')) : (string) $conn,
         ];
-        if (!empty($line['macs']) && is_array($line['macs'])) {
-            $f['MAC'] = $h(implode(', ', array_map('strval', $line['macs'])));
+        $macs = Value::strings($line['macs'] ?? null);
+        if ($macs !== []) {
+            $f[$l->t('admin.mac')] = $h(implode(', ', $macs));
         }
         try {
-            $api = (int) ($this->client->ping()['api_version'] ?? 0);
-            $f['Panel API'] = 'v' . $api . ($api > Module::API_VERSION
-                ? ' <span style="color:#c60">– newer than this module knows (v' . Module::API_VERSION . '): v1 keeps working, update the module from the panel (Account › API keys › WHMCS module).</span>'
+            $api = Value::int($this->client->ping()['api_version'] ?? null);
+            $f[$l->t('admin.api')] = 'v' . $api . ($api > Module::API_VERSION
+                ? ' <span style="color:#c60">' . $h($l->t('admin.api_newer', ['known' => Module::API_VERSION])) . '</span>'
                 : '');
         } catch (ApiError) {
             // the line answered: the tab shows it without the version
         }
-        $f['Open in panel'] = $s->accessCode !== ''
-            ? '<a href="' . $h($this->client->panelUrl() . '/' . rawurlencode($s->accessCode) . '/lines/' . (int) $line['id'] . '/edit')
-                . '" target="_blank" rel="noopener noreferrer" class="btn btn-default btn-sm">Open in panel</a>'
-            : 'Enter the panel\'s access code as the server\'s Username in WHMCS to get a link here.';
+        $f[$l->t('admin.open')] = $s->accessCode !== ''
+            ? '<a href="' . $h($this->client->panelUrl() . '/' . rawurlencode($s->accessCode) . '/lines/' . $lineId . '/edit')
+                . '" target="_blank" rel="noopener noreferrer" class="btn btn-default btn-sm">' . $h($l->t('admin.open')) . '</a>'
+            : $h($l->t('admin.open_hint'));
         return $f;
     }
 
@@ -379,8 +395,9 @@ final class Provisioner
         if ($line === null) {
             return null;
         }
-        $this->store->saveLineId($s->id, (int) $line['id']);
-        return (int) $line['id'];
+        $id = Value::int($line['id'] ?? null);
+        $this->store->saveLineId($s->id, $id);
+        return $id;
     }
 
     /** @return array<string,mixed>|null */
@@ -396,7 +413,7 @@ final class Provisioner
         try {
             $id = $this->lineId($s);
             if ($id === null) {
-                return 'The panel has no line for this service (create it first, or "Sync from panel").';
+                return $this->lang->t('err.no_line');
             }
             return $fn($id);
         } catch (ApiError $e) {
@@ -448,12 +465,23 @@ final class Provisioner
         return strlen($hex) === 12 ? implode(':', str_split($hex, 2)) : '';
     }
 
-    private static function date(mixed $v): string
+    private function date(mixed $v): string
     {
         if (!is_string($v) || $v === '') {
-            return 'never';
+            return $this->lang->t('common.never');
         }
         $t = strtotime($v);
         return $t === false ? $v : gmdate('Y-m-d H:i', $t) . ' UTC';
+    }
+
+    /** The line's status in words: active, expired, suspended, banned. */
+    private function status(string $status, bool $expired): string
+    {
+        if ($status === 'active' && $expired) {
+            $status = 'expired';
+        }
+        $key = 'status.' . $status;
+        $text = $this->lang->t($key);
+        return $text === $key ? $status : $text;
     }
 }

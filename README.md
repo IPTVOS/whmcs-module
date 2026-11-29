@@ -1,20 +1,33 @@
 # IPTV OS – WHMCS module
 
-A WHMCS server (provisioning) module for IPTV OS panels. WHMCS creates,
-suspends, unsuspends, renews, changes and deletes lines in your panel through
-its Reseller API v1, and your clients see their access details in the WHMCS
-client area. MIT licence (see `LICENSE`); the panel keeps its own licence.
+WHMCS modules for IPTV OS panels, in one zip:
 
-Needs WHMCS 8.x, PHP 8.1 or newer with cURL, and an IPTV OS panel with the
-Reseller API v1 (`/api/v1/ping` answers).
+- **IPTV OS** (`modules/servers/iptvos/`), the provisioning module: WHMCS
+  creates, suspends, unsuspends, renews, changes and deletes lines in your
+  panel through its Reseller API v1, and your clients see their access
+  details in the WHMCS client area.
+- **IPTV OS Manager** (`modules/addons/iptvos/`), the addon: it keeps the
+  module's own activity record and shows what the module runs on. The
+  provisioning module works without it.
+
+Both share one library (`modules/servers/iptvos/lib/`) and one version (see
+`CHANGELOG.md`). MIT licence (see `LICENSE`); the panel keeps its own
+licence. The module never contacts anyone but your panel.
+
+## Requirements
+
+- **WHMCS 9.0 or newer** (9.0 and 9.1 are tested) on **PHP 8.2, 8.3 or 8.4**
+  with cURL. Below WHMCS 9.0 or PHP 8.2 the addon does not activate and Test
+  Connection fails, each with the reason.
+- An IPTV OS panel with the Reseller API v1 (`/api/v1/ping` answers).
 
 ## Install
 
 1. Download the module in the panel under **Account › API keys › WHMCS
    module** (the version made for that panel; it is also a file of every
    IPTV OS release) and unpack `iptvos-whmcs-<version>.zip` into the WHMCS
-   folder. It holds `modules/servers/iptvos/` only. To update, unpack the
-   newer zip over it.
+   folder. It holds `modules/servers/iptvos/` and `modules/addons/iptvos/`.
+   To update, unpack the newer zip over both (see *Updates*).
 2. In the panel, create an API key under **Account › API keys** with the
    preset **WHMCS / provisioning** (lines, packages and credits). Limit it to
    your WHMCS server's IP address.
@@ -32,6 +45,10 @@ Reseller API v1 (`/api/v1/ping` answers).
      than the module needs.
 4. Create a product (type *Other*), then **Module Settings**: choose IPTV OS
    and the server group.
+5. Optional, recommended: **System Settings › Addon Modules › IPTV OS
+   Manager › Activate**, then **Configure** to choose the admin roles that
+   may open it. Activating makes the activity table; it checks the WHMCS
+   and PHP versions first.
 
 ## Module Settings of a product
 
@@ -91,10 +108,12 @@ and Enigma2 links, or the portal URL of a MAG box, with copy buttons and a QR
 code (M3U Plus, or the MAG portal). The QR code is made inside WHMCS; no
 outside service sees the login. Restyle the template freely. Its variables:
 
-`error`, `kind` (line/mag), `status`, `expired`, `expires`, `package`,
-`max_connections`, `server`, `username`, `password`, `m3u`, `m3u_plus`,
-`enigma2`, `enigma2_script`, `player_api`, `portal`, `macs`, `mac_list`,
-`qr_svg`, `serviceid`.
+`error`, `kind` (line/mag), `status`, `status_text` (in the client's
+language), `expired`, `expires`, `package`, `max_connections`, `server`,
+`username`, `password`, `m3u`, `m3u_plus`, `enigma2`, `enigma2_script`,
+`player_api`, `portal`, `macs`, `mac_list`, `qr_svg`, `serviceid`, and
+`lang`, the texts (`{$lang.title}`; the `client.*` keys of the language
+files).
 
 ## Admin area
 
@@ -102,23 +121,63 @@ The service's tab shows the panel line (id, username, type), its live status,
 expiry, package and connections, the panel's API version (with a note when the
 panel is newer than the module knows) and **Open in panel**.
 
-## Module log
+## Languages
+
+The client area, the admin's service tab, the product's Module Settings, the
+messages WHMCS shows and the addon come in English, German, Turkish, French
+and Spanish (`modules/servers/iptvos/lang/<en|de|tr|fr|es>.php`). The client
+area follows the client's WHMCS language (else the visitor's choice, else
+WHMCS' default), the admin side the admin's. Other languages get English. To
+change a text, edit the language file; an update overwrites it, so keep a
+copy.
+
+## Module log and activity
 
 Every call goes to WHMCS' module log (**System Logs › Module Log**, when
 enabled), with the API key, line passwords and MAG portal URLs masked.
 
-## Not in v1
+With the addon active, every module function (Create, Renew, Suspend …) is
+also written to the addon's own table `mod_iptvos_activity`, whether the
+module log is on or not: the time, service, server, admin, result, the
+panel's error code, the `Idempotency-Key` and how long it took. Messages
+are masked as in the module log. A failed write never fails the call.
 
-Adult content and extra connections as configurable options (the Reseller API
-v1 has no field for them yet), a WHMCS Marketplace listing, an addon with a
-credits widget, and importing existing lines into WHMCS.
+## Updates
+
+Unpack the newer zip over both module folders. WHMCS then runs the addon's
+upgrade once, which migrates its tables to the new version
+(`lib/Migrations.php`, one step per version; a step checks what is there
+first, so it can run twice). Deactivating the addon keeps its tables.
+
+## Not in the module
+
+Adult content and extra connections as configurable options: the Reseller
+API v1 has no field for them yet.
 
 ## Development
 
 ```sh
-scripts/ci/setup-tools.sh        # php and phpunit for the local CI, no root
-integrations/whmcs/test.sh       # php -l, PHPUnit with a mocked panel, the zip
+scripts/ci/setup-tools.sh        # the local CI's tools, no root: php 8.2/8.3/8.4, pcov, phpunit, phpstan
+integrations/whmcs/test.sh       # php -l and PHPUnit on each PHP, PHPStan, coverage, the zip
 integrations/whmcs/build.sh      # dist/iptvos-whmcs-<version>.zip
 ```
+
+`test.sh` takes the PHPs in `PHP_BINS` (the local CI and GitHub test 8.2,
+8.3 and 8.4), PHPUnit and PHPStan as phars (`PHPUNIT_PHAR`,
+`PHPSTAN_PHAR`). It fails when:
+
+- a file does not parse or a test fails on one of the PHPs;
+- PHPStan finds anything at level max (`phpstan.neon`). It checks the code
+  against WHMCS' API as `stubs/whmcs.stub` declares it: a new WHMCS call goes
+  there first, checked against WHMCS' developer docs;
+- the line coverage of `modules/servers/iptvos/lib` is below 85 % (pcov or
+  Xdebug);
+- the zip lacks a module file, a language or the changelog.
+
+The tests run without WHMCS: `tests/WhmcsFakes.php` stands in for Capsule,
+the schema builder and the settings, `tests/Fakes.php` for the panel. A new
+version: `Module::VERSION` in `lib/Service.php`, a `## <version>` section in
+`CHANGELOG.md` (`build.sh` refuses without one) and, when the tables change,
+a step in `lib/Migrations.php`.
 
 The API contract is `core/internal/apiv1/openapi.json`.

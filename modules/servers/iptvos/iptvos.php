@@ -18,14 +18,22 @@ if (!defined('WHMCS')) {
 
 require_once __DIR__ . '/lib/autoload.php';
 
+use IptvOs\Whmcs\ApiError;
 use IptvOs\Whmcs\Client;
 use IptvOs\Whmcs\CurlTransport;
+use IptvOs\Whmcs\DbActivityLog;
+use IptvOs\Whmcs\Lang;
 use IptvOs\Whmcs\Module;
+use IptvOs\Whmcs\ModuleCall;
 use IptvOs\Whmcs\Provisioner;
+use IptvOs\Whmcs\Requirements;
 use IptvOs\Whmcs\Service;
 use IptvOs\Whmcs\Settings;
+use IptvOs\Whmcs\Value;
+use IptvOs\Whmcs\Whmcs;
 use IptvOs\Whmcs\WhmcsStore;
 
+/** @return array<string,string|bool> */
 function iptvos_MetaData(): array
 {
     return [
@@ -37,149 +45,179 @@ function iptvos_MetaData(): array
     ];
 }
 
+/** @return array<string,array<string,mixed>> */
 function iptvos_ConfigOptions(): array
 {
+    $l = Lang::forAdmin();
     $package = static fn (string $name, string $desc, bool $none): array => [
-        'FriendlyName' => $name,
+        'FriendlyName' => $l->t('opt.' . $name),
         'Type' => 'dropdown',
         'Loader' => $none ? 'iptvos_PackagesOrNone' : 'iptvos_Packages',
         'SimpleMode' => true,
-        'Description' => $desc,
+        'Description' => $l->t($desc),
     ];
-    $o = Settings::OPTIONS;
     return [
-        'package' => $package($o['package'], 'The panel package of a new line and of every renewal.', false),
-        'package_monthly' => $package($o['package_monthly'], 'Optional: when the service is billed monthly.', true),
-        'package_quarterly' => $package($o['package_quarterly'], 'Optional: billed quarterly.', true),
-        'package_semiannually' => $package($o['package_semiannually'], 'Optional: billed semi-annually.', true),
-        'package_annually' => $package($o['package_annually'], 'Optional: billed annually.', true),
+        'package' => $package('package', 'opt.package_desc', false),
+        'package_monthly' => $package('package_monthly', 'opt.package_monthly_desc', true),
+        'package_quarterly' => $package('package_quarterly', 'opt.package_cycle_desc', true),
+        'package_semiannually' => $package('package_semiannually', 'opt.package_cycle_desc', true),
+        'package_annually' => $package('package_annually', 'opt.package_cycle_desc', true),
         'kind' => [
-            'FriendlyName' => $o['kind'],
+            'FriendlyName' => $l->t('opt.kind'),
             'Type' => 'dropdown',
-            'Options' => ['line' => 'Line (M3U / Xtream)', 'mag' => 'MAG box'],
+            'Options' => ['line' => $l->t('opt.kind_line'), 'mag' => $l->t('opt.kind_mag')],
             'Default' => 'line',
             'SimpleMode' => true,
-            'Description' => 'MAG: the box\'s MAC comes from the configurable option or custom field "MAC address".',
+            'Description' => $l->t('opt.kind_desc'),
         ],
         'username_style' => [
-            'FriendlyName' => $o['username_style'],
+            'FriendlyName' => $l->t('opt.username_style'),
             'Type' => 'dropdown',
-            'Options' => ['whmcs' => 'The service\'s WHMCS username', 'random' => 'Random', 'email' => 'The client\'s e-mail prefix'],
+            'Options' => ['whmcs' => $l->t('opt.username_whmcs'), 'random' => $l->t('opt.username_random'), 'email' => $l->t('opt.username_email')],
             'Default' => 'whmcs',
             'SimpleMode' => true,
         ],
         'trial' => [
-            'FriendlyName' => $o['trial'],
+            'FriendlyName' => $l->t('opt.trial'),
             'Type' => 'yesno',
             'SimpleMode' => true,
-            'Description' => 'A trial package: the line is not renewed.',
+            'Description' => $l->t('opt.trial_desc'),
         ],
     ];
 }
 
-/** @param array<string,mixed> $params */
+/**
+ * @param array<string,mixed> $params
+ * @return array<int|string,string>
+ */
 function iptvos_Packages(array $params): array
 {
     return iptvos_loadPackages($params, false);
 }
 
-/** @param array<string,mixed> $params */
+/**
+ * @param array<string,mixed> $params
+ * @return array<int|string,string>
+ */
 function iptvos_PackagesOrNone(array $params): array
 {
     return iptvos_loadPackages($params, true);
 }
 
-/** @param array<string,mixed> $params */
+/**
+ * @param array<string,mixed> $params
+ * @return array<int|string,string>
+ */
 function iptvos_loadPackages(array $params, bool $withNone): array
 {
     try {
-        return iptvos_provisioner($params)->packageOptions($withNone);
-    } catch (\IptvOs\Whmcs\ApiError $e) {
+        return iptvos_provisioner($params, Lang::forAdmin())->packageOptions($withNone);
+    } catch (ApiError $e) {
         throw new \Exception('IPTV OS: ' . $e->forWhmcs()); // WHMCS shows it at the dropdown
     }
 }
 
-/** @param array<string,mixed> $params */
+/**
+ * The server's Test Connection: this WHMCS and PHP first, then the panel.
+ *
+ * @param array<string,mixed> $params
+ * @return array{success:bool,error:string}
+ */
 function iptvos_TestConnection(array $params): array
 {
-    return iptvos_provisioner($params)->testConnection();
+    $l = Lang::forAdmin();
+    $problem = Requirements::problem($l);
+    if ($problem !== null) {
+        return ['success' => false, 'error' => $problem];
+    }
+    return iptvos_provisioner($params, $l)->testConnection();
 }
 
 /** @param array<string,mixed> $params */
 function iptvos_CreateAccount(array $params): string
 {
-    return iptvos_provisioner($params)->create(iptvos_service($params));
+    return iptvos_call($params, 'create', static fn (Provisioner $p, Service $s): string => $p->create($s));
 }
 
 /** @param array<string,mixed> $params */
 function iptvos_SuspendAccount(array $params): string
 {
-    return iptvos_provisioner($params)->suspend(iptvos_service($params));
+    return iptvos_call($params, 'suspend', static fn (Provisioner $p, Service $s): string => $p->suspend($s));
 }
 
 /** @param array<string,mixed> $params */
 function iptvos_UnsuspendAccount(array $params): string
 {
-    return iptvos_provisioner($params)->unsuspend(iptvos_service($params));
+    return iptvos_call($params, 'unsuspend', static fn (Provisioner $p, Service $s): string => $p->unsuspend($s));
 }
 
 /** @param array<string,mixed> $params */
 function iptvos_TerminateAccount(array $params): string
 {
-    return iptvos_provisioner($params)->terminate(iptvos_service($params));
+    return iptvos_call($params, 'terminate', static fn (Provisioner $p, Service $s): string => $p->terminate($s));
 }
 
 /** @param array<string,mixed> $params */
 function iptvos_Renew(array $params): string
 {
-    return iptvos_provisioner($params)->renew(iptvos_service($params));
+    return iptvos_call($params, 'renew', static fn (Provisioner $p, Service $s): string => $p->renew($s));
 }
 
 /** @param array<string,mixed> $params */
 function iptvos_ChangePackage(array $params): string
 {
-    return iptvos_provisioner($params)->changePackage(iptvos_service($params));
+    return iptvos_call($params, 'change-package', static fn (Provisioner $p, Service $s): string => $p->changePackage($s));
 }
 
 /** @param array<string,mixed> $params */
 function iptvos_ChangePassword(array $params): string
 {
-    return iptvos_provisioner($params)->changePassword(iptvos_service($params));
+    return iptvos_call($params, 'password', static fn (Provisioner $p, Service $s): string => $p->changePassword($s));
 }
 
+/** @return array<string,string> */
 function iptvos_AdminCustomButtonArray(): array
 {
-    return ['Sync from panel' => 'SyncFromPanel'];
+    return [Lang::forAdmin()->t('admin.btn_sync') => 'SyncFromPanel'];
 }
 
 /** @param array<string,mixed> $params */
 function iptvos_SyncFromPanel(array $params): string
 {
-    return iptvos_provisioner($params)->sync(iptvos_service($params));
+    return iptvos_call($params, 'sync', static fn (Provisioner $p, Service $s): string => $p->sync($s));
 }
 
+/** @return array<string,string> */
 function iptvos_ClientAreaCustomButtonArray(): array
 {
-    return ['Reset password' => 'ResetPassword'];
+    return [Lang::forClient()->t('client.btn_reset') => 'ResetPassword'];
 }
 
 /** @param array<string,mixed> $params */
 function iptvos_ResetPassword(array $params): string
 {
-    return iptvos_provisioner($params)->resetPassword(iptvos_service($params));
+    return iptvos_call($params, 'reset-password', static fn (Provisioner $p, Service $s): string => $p->resetPassword($s), Lang::forClient($params));
 }
 
-/** @param array<string,mixed> $params */
+/**
+ * @param array<string,mixed> $params
+ * @return array<string,string>
+ */
 function iptvos_AdminServicesTabFields(array $params): array
 {
-    return iptvos_provisioner($params)->adminFields(iptvos_service($params));
+    return iptvos_provisioner($params, Lang::forAdmin())->adminFields(iptvos_service($params));
 }
 
-/** @param array<string,mixed> $params */
+/**
+ * @param array<string,mixed> $params
+ * @return array{tabOverviewModuleOutputTemplate:string,templateVariables:array<string,mixed>}
+ */
 function iptvos_ClientArea(array $params): array
 {
-    $vars = iptvos_provisioner($params)->clientArea(iptvos_service($params));
-    $vars['serviceid'] = (int) ($params['serviceid'] ?? 0);
+    $l = Lang::forClient($params);
+    $vars = iptvos_provisioner($params, $l)->clientArea(iptvos_service($params));
+    $vars['serviceid'] = Value::int($params['serviceid'] ?? null);
+    $vars['lang'] = $l->section('client.');
     return [
         'tabOverviewModuleOutputTemplate' => 'templates/overview.tpl',
         'templateVariables' => $vars,
@@ -187,27 +225,55 @@ function iptvos_ClientArea(array $params): array
 }
 
 /**
+ * A module function with its activity (mod_iptvos_activity, when the addon
+ * made the table). Its answers are in the admin's language.
+ *
+ * @param array<string,mixed> $params
+ * @param callable(Provisioner,Service):string $fn
+ */
+function iptvos_call(array $params, string $action, callable $fn, ?Lang $lang = null): string
+{
+    $p = iptvos_provisioner($params, $lang ?? Lang::forAdmin());
+    $call = new ModuleCall($p, new DbActivityLog([iptvos_key($params)]), Value::int($params['serverid'] ?? null), Whmcs::adminId());
+    return $call->run($action, iptvos_service($params), $fn);
+}
+
+/**
+ * The API key of the server: Access Hash, else Password.
+ *
+ * @param array<string,mixed> $params
+ */
+function iptvos_key(array $params): string
+{
+    $key = trim(Value::str($params['serveraccesshash'] ?? null));
+    return $key !== '' ? $key : trim(Value::str($params['serverpassword'] ?? null));
+}
+
+/**
  * The Provisioner of the server in $params.
  *
  * @param array<string,mixed> $params
  */
-function iptvos_provisioner(array $params): Provisioner
+function iptvos_provisioner(array $params, Lang $lang): Provisioner
 {
-    $key = trim((string) ($params['serveraccesshash'] ?? ''));
-    if ($key === '') {
-        $key = trim((string) ($params['serverpassword'] ?? ''));
-    }
+    $key = iptvos_key($params);
     $secure = $params['serversecure'] ?? true;
-    $secure = $secure === true || $secure === 'on' || $secure === '1' || $secure === 1;
-    $base = Client::baseUrl((string) ($params['serverhostname'] ?? ''), $secure, (string) ($params['serverport'] ?? ''));
+    $secure = $secure === true || Value::bool($secure);
+    $base = Client::baseUrl(Value::str($params['serverhostname'] ?? null), $secure, Value::str($params['serverport'] ?? null));
     $log = static function (string $action, string $request, string $response, array $secrets): void {
         if (function_exists('logModuleCall')) {
             // the request and answer are masked already; WHMCS masks the rest too
-            \logModuleCall('iptvos', $action, $request, $response, '', array_values(array_filter($secrets, static fn (string $s): bool => strlen($s) >= 4)));
+            $replace = [];
+            foreach ($secrets as $secret) {
+                if (is_string($secret) && strlen($secret) >= 4) {
+                    $replace[] = $secret;
+                }
+            }
+            \logModuleCall('iptvos', $action, $request, $response, '', $replace);
         }
     };
-    $client = new Client($base, $key, Module::$transport ?? new CurlTransport(), $log);
-    return new Provisioner($client, new WhmcsStore($params), $key);
+    $client = new Client($base, $key, Module::$transport ?? new CurlTransport(), $log, lang: $lang);
+    return new Provisioner($client, new WhmcsStore($params, $lang), $key, lang: $lang);
 }
 
 /**
@@ -217,21 +283,21 @@ function iptvos_provisioner(array $params): Provisioner
  */
 function iptvos_service(array $params): Service
 {
-    $opts = is_array($params['configoptions'] ?? null) ? $params['configoptions'] : [];
-    $fields = is_array($params['customfields'] ?? null) ? $params['customfields'] : [];
-    $mac = (string) ($opts['MAC address'] ?? $fields['MAC address'] ?? $fields['MAC'] ?? '');
+    $opts = Value::map($params['configoptions'] ?? null);
+    $fields = Value::map($params['customfields'] ?? null);
+    $mac = Value::str($opts['MAC address'] ?? $fields['MAC address'] ?? $fields['MAC'] ?? null);
     $model = $params['model'] ?? null;
-    $cycle = is_object($model) && isset($model->billingcycle) ? (string) $model->billingcycle : (string) ($params['billingcycle'] ?? '');
-    $client = is_array($params['clientsdetails'] ?? null) ? $params['clientsdetails'] : [];
+    $cycle = is_object($model) && isset($model->billingcycle) ? Value::str($model->billingcycle) : Value::str($params['billingcycle'] ?? null);
+    $client = Value::map($params['clientsdetails'] ?? null);
     return new Service(
-        id: (int) ($params['serviceid'] ?? 0),
+        id: Value::int($params['serviceid'] ?? null),
         settings: Settings::fromParams($params),
-        username: (string) ($params['username'] ?? ''),
-        password: (string) ($params['password'] ?? ''),
-        clientEmail: (string) ($client['email'] ?? ''),
+        username: Value::str($params['username'] ?? null),
+        password: Value::str($params['password'] ?? null),
+        clientEmail: Value::str($client['email'] ?? null),
         cycle: $cycle,
         mac: $mac,
-        suspendReason: (string) ($params['suspendreason'] ?? ''),
-        accessCode: trim((string) ($params['serverusername'] ?? ''), " /"),
+        suspendReason: Value::str($params['suspendreason'] ?? null),
+        accessCode: trim(Value::str($params['serverusername'] ?? null), " /"),
     );
 }
