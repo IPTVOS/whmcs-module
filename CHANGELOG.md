@@ -28,6 +28,20 @@ The first public version. Runs on WHMCS 9.0 and 9.1, PHP 8.2 to 8.4.
   the Idempotency-Key, duration), whether WHMCS' module log is on or not. The
   addon's activation and upgrades migrate its tables by version;
   deactivating keeps them.
+- **IPTV OS Manager:** a dashboard of the panels (reachable, latency, API
+  version, the key's scopes and allowed IPs, credits against a low-credit
+  threshold, the last errors); the reconciliation of WHMCS' services against
+  the panels' lines (no line, no service, link, status, expiry, package, and
+  panel orders on lines WHMCS bills) with a one-click fix per row, run by
+  hand or on WHMCS' daily cron with a summary e-mail; the import of existing
+  panel lines (clients matched by e-mail or made new, a dry run first, 25
+  lines per request); the activity, searchable and as CSV; bulk Sync, Resend
+  welcome e-mail and Reset password; settings with the admin roles that may
+  fix and import; an admin home widget.
+- **Server Sync:** WHMCS' Sync lists the panel's lines (`ListAccounts`, by
+  username).
+- **Open in panel** signs the admin in with a one-time 60-second link when
+  the key has `panel:login`.
 - **Client area:** the line's status, package, expiry and connections, the
   Xtream login, the M3U, M3U Plus and Enigma2 links or the MAG portal, copy
   buttons and a QR code made inside WHMCS.
