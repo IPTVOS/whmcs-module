@@ -144,7 +144,8 @@ final class UpdatePageTest extends TestCase
         };
         $html = $this->page()->handle('POST', ['update' => 'run', 'token' => 'tok3n']);
         $this->assertStringContainsString('The files of ' . self::next() . ' are in place.', $html);
-        $this->assertStringContainsString('window.location.href=' . json_encode('addonmodules.php?module=iptvos&update=done', JSON_HEX_AMP), $html);
+        $this->assertStringContainsString('<form method="post" action="addonmodules.php?module=iptvos&amp;update=done" id="iptvos-update-finish"><input type="hidden" name="token" value="tok3n">', $html, 'the next page is a POST with the token');
+        $this->assertStringContainsString('document.getElementById("iptvos-update-finish").submit()', $html);
         $download = $this->panel->requests[1];
         $this->assertSame('https://panel.example.com/api/v1/whmcs-module/download', $download['url'], 'from the server\'s own address');
         $this->assertSame('Bearer ipk_updatekey', $download['headers']['Authorization']);
@@ -163,10 +164,17 @@ final class UpdatePageTest extends TestCase
         file_put_contents($manifest, (string) json_encode($m));
         $html = $this->page()->handle('GET', ['update' => 'done']);
         $this->assertStringContainsString('The IPTV OS module was updated from ' . Module::VERSION . ' to ' . Module::VERSION . '.', $html);
+        $this->assertStringContainsString('id="iptvos-update-finish"', $html, 'a GET only offers the finish');
+        $this->assertSame([], $this->migrated, 'a GET does not migrate');
+        $this->assertStringContainsString('the form has expired', $this->page()->handle('POST', ['update' => 'done', 'token' => 'wrong']));
+        $this->assertStringContainsString('only a Full Administrator', $this->page(2)->handle('POST', ['update' => 'done', 'token' => 'tok3n']));
+        $this->assertSame([], $this->migrated);
+        $html = $this->page()->handle('POST', ['update' => 'done', 'token' => 'tok3n']);
         $this->assertStringContainsString('The addon&#039;s tables were updated (9.9.9).', $html);
         $this->assertStringContainsString('update=rollback', $html);
+        $this->assertStringNotContainsString('id="iptvos-update-finish"', $html);
         $this->assertSame([Module::VERSION], $this->migrated);
-        $this->page()->handle('GET', ['update' => 'done']);
+        $this->page()->handle('POST', ['update' => 'done', 'token' => 'tok3n']);
         $this->assertSame([Module::VERSION], $this->migrated, 'migrated once');
         $this->assertTrue($u->backup()['migrated'] ?? false);
         $this->assertNotNull($this->page()->backupRow());
@@ -214,6 +222,17 @@ final class UpdatePageTest extends TestCase
         $p = new UpdatePage(Lang::get('en'), new Updates(), new Updater($this->tree->modules, TestKey::PUBLIC), [], 'addonmodules.php?module=iptvos', 1);
         $this->assertSame('', $p->handle('POST', ['update' => 'run', 'token' => 'tok3n']), 'a server WHMCS no longer has offers nothing');
         $this->assertFalse((new Updates())->checked());
+    }
+
+    public function testRollBackOnlyOfTheUpdateToThisVersion(): void
+    {
+        // a backup of an update to another version (the files were put back by hand, say)
+        $u = new Updater($this->tree->modules, TestKey::PUBLIC);
+        [$r, $zip] = ModuleTree::release(self::next());
+        $u->install($r, $zip, 1, Module::VERSION);
+        $this->assertNull($this->page()->backupRow(), 'the page offers no Roll back');
+        $this->assertStringContainsString('Roll back did not run: there is no backup.', $this->page()->handle('POST', ['update' => 'rollback', 'token' => 'tok3n']));
+        $this->assertSame("<?php // server " . self::next() . "\n", $this->tree->read('servers/iptvos/iptvos.php'), 'nothing moved');
     }
 
     public function testDoneWithoutAnUpdateIsTheBanner(): void

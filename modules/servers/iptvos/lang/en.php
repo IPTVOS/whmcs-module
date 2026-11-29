@@ -227,6 +227,7 @@ return [
     'update.rollback_confirm' => 'Put back version {from} from the backup?',
     'update.rolled_back' => 'Version {version} is back.',
     'update.rollback_failed' => 'Roll back did not run: {reason}.',
+    'update.stuck' => 'The module\'s folders are half moved: {reason}, and putting back what was renamed failed too. Rename {undo} by hand; WHMCS may not load the module until then.',
     'update.no_backup' => 'there is no backup',
     'update.backup' => 'Backup',
     'update.backup_of' => 'version {version}, from {at}',

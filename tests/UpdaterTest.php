@@ -167,6 +167,60 @@ final class UpdaterTest extends TestCase
         $this->assertFalse($this->tree->exists('addons/' . Updater::STAGE));
     }
 
+    public function testWithoutTheManifestTheOldVersionGoesBack(): void
+    {
+        [$r1, $zip1] = ModuleTree::release('1.1.0');
+        [$r2, $zip2] = ModuleTree::release('1.2.0');
+        $u = $this->updater();
+        $u->install($r1, $zip1, 1, '1.0.0');
+        // the manifest cannot be written: the new version would not know its backup
+        unlink($this->tree->modules . '/servers/' . Updater::MANIFEST);
+        mkdir($this->tree->modules . '/servers/' . Updater::MANIFEST);
+        try {
+            $u->install($r2, $zip2, 1, '1.1.0');
+            $this->fail('installed');
+        } catch (UpdateError $e) {
+            $this->assertSame(['update.write_failed', 'modules/servers/' . Updater::MANIFEST], [$e->key, $e->vars['path'] ?? null]);
+        }
+        $this->assertSame("<?php // server 1.1.0\n", $this->tree->read('servers/iptvos/iptvos.php'), 'the version before is back');
+        $this->assertSame("<?php // addon 1.1.0\n", $this->tree->read('addons/iptvos/iptvos.php'));
+        $this->assertSame("<?php // server 1.0.0\n", $this->tree->read('servers/' . Updater::BACKUP . '/iptvos.php'), 'and its backup');
+        foreach (['servers', 'addons'] as $root) {
+            $this->assertFalse($this->tree->exists($root . '/' . Updater::STAGE));
+            $this->assertFalse($this->tree->exists($root . '/' . Updater::OLD));
+        }
+    }
+
+    public function testAManifestThatCannotBeMarkedMigrated(): void
+    {
+        [$r, $zip] = ModuleTree::release('1.1.0');
+        $u = $this->updater();
+        $u->install($r, $zip, 1, '1.0.0');
+        $manifest = $this->tree->modules . '/servers/' . Updater::MANIFEST;
+        chmod($manifest, 0444);
+        if (is_writable($manifest)) {
+            chmod($manifest, 0644);
+            $this->markTestSkipped('running as root: every file is writable');
+        }
+        try {
+            $u->markMigrated();
+            $this->fail('marked');
+        } catch (UpdateError $e) {
+            $this->assertSame('update.write_failed', $e->key);
+        } finally {
+            chmod($manifest, 0644);
+        }
+        $this->assertFalse($u->backup()['migrated'] ?? true);
+    }
+
+    public function testAStuckSwapSaysWhatToRename(): void
+    {
+        $e = new UpdateError('update.stuck', ['undo' => 'modules/servers/.iptvos-backup → modules/servers/iptvos'],
+            new UpdateError('update.move_failed', ['from' => 'modules/addons/iptvos', 'to' => 'modules/addons/.iptvos-backup']));
+        $this->assertSame('The module\'s folders are half moved: PHP could not rename modules/addons/iptvos to modules/addons/.iptvos-backup, and putting back what was renamed failed too. '
+            . 'Rename modules/servers/.iptvos-backup → modules/servers/iptvos by hand; WHMCS may not load the module until then.', $e->text(Lang::get('en')));
+    }
+
     public function testAFailedUpdateKeepsTheEarlierBackup(): void
     {
         [$r1, $zip1] = ModuleTree::release('1.1.0');

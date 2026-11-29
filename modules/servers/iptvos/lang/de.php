@@ -216,6 +216,7 @@ return [
     'update.rollback_confirm' => 'Version {from} aus der Sicherung zurückholen?',
     'update.rolled_back' => 'Version {version} ist zurück.',
     'update.rollback_failed' => 'Zurückrollen ist nicht gelaufen: {reason}.',
+    'update.stuck' => 'Die Ordner des Moduls sind nur halb verschoben: {reason}, und das Zurückbenennen ist auch fehlgeschlagen. Benenne {undo} von Hand um; bis dahin lädt WHMCS das Modul womöglich nicht.',
     'update.no_backup' => 'es gibt keine Sicherung',
     'update.backup' => 'Sicherung',
     'update.backup_of' => 'Version {version}, vom {at}',

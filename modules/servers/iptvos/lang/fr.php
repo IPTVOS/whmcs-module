@@ -216,6 +216,7 @@ return [
     'update.rollback_confirm' => 'Remettre la version {from} depuis la sauvegarde ?',
     'update.rolled_back' => 'La version {version} est de retour.',
     'update.rollback_failed' => 'Le retour en arrière n\'a pas eu lieu : {reason}.',
+    'update.stuck' => 'Les dossiers du module ne sont qu\'à moitié déplacés : {reason}, et la remise en place a aussi échoué. Renommez {undo} à la main ; WHMCS peut ne pas charger le module d\'ici là.',
     'update.no_backup' => 'il n\'y a pas de sauvegarde',
     'update.backup' => 'Sauvegarde',
     'update.backup_of' => 'version {version}, du {at}',

@@ -61,7 +61,7 @@ final class UpdatePage
             return Whmcs::tokenOk($request['token'] ?? null) ? $this->rollback() : $this->alert('danger', $this->l->t('update.rollback_failed', ['reason' => $this->l->t('update.token')]));
         }
         if ($step === 'done') {
-            $done = $this->done();
+            $done = $this->done($post, $request);
             if ($done !== '') {
                 return $done;
             }
@@ -216,18 +216,22 @@ final class UpdatePage
             $this->updater->install($a->release, $zip, $this->adminId);
         } catch (UpdateError $e) {
             Whmcs::logActivity('IPTV OS module: the update to ' . $a->release->version . ' did not run: ' . $e->text(Lang::get('en')));
-            return $this->alert('danger', $l->t('update.failed', ['reason' => $e->text($l)])) . $this->banner();
+            return $this->alert('danger', $e->key === 'update.stuck' ? $e->text($l) : $l->t('update.failed', ['reason' => $e->text($l)])) . $this->banner();
         }
         Whmcs::logActivity('IPTV OS module updated from ' . Module::VERSION . ' to ' . $a->release->version . ' (one-click, backup kept)');
-        $next = $this->link . '&update=done';
-        // this request has the old classes loaded: the new code migrates on the next page
+        // this request has the old classes loaded: the new code migrates on the next page (a POST with the token)
         return $this->alert('success', $l->t('update.files_replaced', ['new' => $a->release->version]))
-            . '<p><a class="btn btn-primary" href="' . self::h($next) . '">' . self::h($l->t('update.finish')) . '</a></p>'
-            . '<script>window.location.href=' . (string) json_encode($next, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script>';
+            . $this->finishForm('iptvos-update-finish')
+            . '<script>document.getElementById("iptvos-update-finish").submit();</script>';
     }
 
-    /** The result page, in the new version: the migrations (once), and Roll back. */
-    private function done(): string
+    /**
+     * The result page, in the new version: the migrations (once, on the
+     * finish form's POST with the token, by a Full Administrator), and Roll back.
+     *
+     * @param array<string,mixed> $request
+     */
+    private function done(bool $post, array $request): string
     {
         $b = $this->updater->backup();
         if ($b === null || $b['to'] !== Module::VERSION) {
@@ -236,15 +240,36 @@ final class UpdatePage
         $l = $this->l;
         $out = '<div class="alert alert-success iptvos-update"><p><strong>' . self::h($l->t('update.done', ['from' => $b['from'], 'to' => $b['to']])) . '</strong></p>';
         if (!$b['migrated']) {
-            try {
-                $ran = ($this->migrate)($b['from']);
-                $this->updater->markMigrated();
-                $out .= '<p>' . self::h($ran === [] ? $l->t('update.migrated_none') : $l->t('update.migrated', ['steps' => implode(', ', $ran)])) . '</p>';
-            } catch (\Throwable $e) {
-                $out .= '<p class="text-danger">' . self::h($l->t('update.migrate_failed', ['error' => $e->getMessage()])) . '</p>';
+            $refused = match (true) {
+                !$post => null,
+                !Whmcs::tokenOk($request['token'] ?? null) => $l->t('update.token'),
+                !Whmcs::isFullAdmin($this->adminId) => $l->t('update.need_full_admin'),
+                default => '',
+            };
+            if ($refused === '') {
+                try {
+                    $ran = ($this->migrate)($b['from']);
+                    $this->updater->markMigrated();
+                    $out .= '<p>' . self::h($ran === [] ? $l->t('update.migrated_none') : $l->t('update.migrated', ['steps' => implode(', ', $ran)])) . '</p>';
+                } catch (UpdateError $e) {
+                    $out .= '<p class="text-danger">' . self::h($l->t('update.migrate_failed', ['error' => $e->text($l)])) . '</p>';
+                } catch (\Throwable $e) {
+                    $out .= '<p class="text-danger">' . self::h($l->t('update.migrate_failed', ['error' => $e->getMessage()])) . '</p>';
+                }
+            } else {
+                $out .= ($refused !== null ? '<p class="text-danger">' . self::h($l->t('update.migrate_failed', ['error' => $refused])) . '</p>' : '')
+                    . $this->finishForm('iptvos-update-finish');
             }
         }
         return $out . '<p>' . self::h($l->t('update.rollback_note')) . '</p>' . $this->rollbackForm($b['from']) . '</div>';
+    }
+
+    /** "Finish the update": the result page's POST, which migrates the tables. */
+    private function finishForm(string $id): string
+    {
+        return '<form method="post" action="' . self::h($this->link . '&update=done') . '" id="' . self::h($id) . '">'
+            . '<input type="hidden" name="token" value="' . self::h(Whmcs::token()) . '">'
+            . '<button type="submit" class="btn btn-primary">' . self::h($this->l->t('update.finish')) . '</button></form>';
     }
 
     private function rollback(): string
@@ -253,10 +278,14 @@ final class UpdatePage
         if (!Whmcs::isFullAdmin($this->adminId)) {
             return $this->alert('danger', $l->t('update.rollback_failed', ['reason' => $l->t('update.need_full_admin')]));
         }
+        $b = $this->updater->backup();
+        if ($b === null || $b['to'] !== Module::VERSION) { // as the page: only the backup of the update to this version
+            return $this->alert('danger', $l->t('update.rollback_failed', ['reason' => $l->t('update.no_backup')]));
+        }
         try {
             $version = $this->updater->rollback();
         } catch (UpdateError $e) {
-            return $this->alert('danger', $l->t('update.rollback_failed', ['reason' => $e->text($l)]));
+            return $this->alert('danger', $e->key === 'update.stuck' ? $e->text($l) : $l->t('update.rollback_failed', ['reason' => $e->text($l)]));
         }
         Whmcs::logActivity('IPTV OS module rolled back from ' . Module::VERSION . ' to ' . $version);
         return $this->alert('success', $l->t('update.rolled_back', ['version' => $version]));

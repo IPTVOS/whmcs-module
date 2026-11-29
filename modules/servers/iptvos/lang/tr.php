@@ -216,6 +216,7 @@ return [
     'update.rollback_confirm' => '{from} sürümü yedekten geri getirilsin mi?',
     'update.rolled_back' => '{version} sürümü geri geldi.',
     'update.rollback_failed' => 'Geri alma yapılmadı: {reason}.',
+    'update.stuck' => 'Modülün klasörleri yarıda kaldı: {reason}; yeniden adlandırılanları geri almak da başarısız oldu. {undo} öğelerini elle yeniden adlandırın; o zamana kadar WHMCS modülü yükleyemeyebilir.',
     'update.no_backup' => 'yedek yok',
     'update.backup' => 'Yedek',
     'update.backup_of' => '{version} sürümü, {at} tarihli',

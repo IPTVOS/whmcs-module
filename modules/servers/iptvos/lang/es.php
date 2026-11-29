@@ -216,6 +216,7 @@ return [
     'update.rollback_confirm' => '¿Restaurar la versión {from} desde la copia de seguridad?',
     'update.rolled_back' => 'La versión {version} ha vuelto.',
     'update.rollback_failed' => 'No se pudo volver atrás: {reason}.',
+    'update.stuck' => 'Las carpetas del módulo quedaron a medio mover: {reason}, y devolver lo renombrado también falló. Renombre {undo} a mano; hasta entonces WHMCS puede no cargar el módulo.',
     'update.no_backup' => 'no hay copia de seguridad',
     'update.backup' => 'Copia de seguridad',
     'update.backup_of' => 'versión {version}, del {at}',

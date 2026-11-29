@@ -16,15 +16,18 @@ namespace IptvOs\Whmcs;
 /** Why the update or roll back did not run: a text key of lang/ and its values. */
 final class UpdateError extends \RuntimeException
 {
-    /** @param array<string,string|int> $vars */
-    public function __construct(public readonly string $key, public readonly array $vars = [])
+    /**
+     * @param array<string,string|int> $vars
+     * @param UpdateError|null $cause the step that failed first (its text is {reason})
+     */
+    public function __construct(public readonly string $key, public readonly array $vars = [], public readonly ?UpdateError $cause = null)
     {
         parent::__construct($key);
     }
 
     public function text(Lang $l): string
     {
-        return $l->t($this->key, $this->vars);
+        return $l->t($this->key, $this->vars + ($this->cause !== null ? ['reason' => $this->cause->text($l)] : []));
     }
 }
 
@@ -200,8 +203,7 @@ final class Updater
                     }
                     $to = $stage . substr($name, strlen($root . '/' . self::LIVE));
                     if ((!is_dir(dirname($to)) && !@mkdir(dirname($to), 0755, true)) || @file_put_contents($to, $bytes) !== strlen($bytes)) {
-                        $this->restore([]);
-                        throw new UpdateError('update.write_failed', ['path' => 'modules/' . $root . '/' . self::STAGE]);
+                        $this->restored([], new UpdateError('update.write_failed', ['path' => 'modules/' . $root . '/' . self::STAGE]));
                     }
                 }
             }
@@ -211,8 +213,7 @@ final class Updater
                 self::remove($this->path($root, self::OLD));
                 if (is_dir($this->path($root, self::BACKUP))) {
                     if (!@rename($this->path($root, self::BACKUP), $this->path($root, self::OLD))) {
-                        $this->restore($kept);
-                        throw new UpdateError('update.move_failed', ['from' => 'modules/' . $root . '/' . self::BACKUP, 'to' => 'modules/' . $root . '/' . self::OLD]);
+                        $this->restored($kept, new UpdateError('update.move_failed', ['from' => 'modules/' . $root . '/' . self::BACKUP, 'to' => 'modules/' . $root . '/' . self::OLD]));
                     }
                     $kept[] = $root;
                 }
@@ -220,13 +221,22 @@ final class Updater
             try {
                 $this->swap([[self::LIVE, self::BACKUP], [self::STAGE, self::LIVE]]);
             } catch (UpdateError $e) {
-                $this->restore($kept);
-                throw $e;
+                $this->restored($kept, $e);
+            }
+            // without the manifest the new version would not know its backup (no
+            // migrations, no Roll back): the old version goes back in
+            if (!$this->writeManifest(['from' => $installed, 'to' => $r->version, 'at' => ($this->clock)(), 'admin' => $adminId, 'migrated' => false])) {
+                $e = new UpdateError('update.write_failed', ['path' => 'modules/servers/' . self::MANIFEST]);
+                try {
+                    $this->swap([[self::LIVE, self::STAGE], [self::BACKUP, self::LIVE]]);
+                } catch (UpdateError $back) {
+                    throw new UpdateError('update.stuck', ['undo' => Value::str($back->vars['undo'] ?? null, Value::str($back->vars['from'] ?? null) . ' → ' . Value::str($back->vars['to'] ?? null))], $e);
+                }
+                $this->restored($kept, $e);
             }
             foreach (self::ROOTS as $root) {
                 self::remove($this->path($root, self::OLD));
             }
-            $this->writeManifest(['from' => $installed, 'to' => $r->version, 'at' => ($this->clock)(), 'admin' => $adminId, 'migrated' => false]);
             $this->invalidate();
         });
     }
@@ -258,13 +268,19 @@ final class Updater
         ];
     }
 
-    /** The new version migrated the tables (the result page runs that once). */
+    /**
+     * The new version migrated the tables (the result page runs that once).
+     *
+     * @throws UpdateError the manifest could not be written (the next page migrates again)
+     */
     public function markMigrated(): void
     {
         $b = $this->backup();
         if ($b !== null) {
             $b['migrated'] = true;
-            $this->writeManifest($b);
+            if (!$this->writeManifest($b)) {
+                throw new UpdateError('update.write_failed', ['path' => 'modules/servers/' . self::MANIFEST]);
+            }
         }
     }
 
@@ -310,10 +326,17 @@ final class Updater
                 $a = $this->path($root, $from);
                 $b = $this->path($root, $to);
                 if (file_exists($b) || !@rename($a, $b)) {
+                    $failed = new UpdateError('update.move_failed', ['from' => 'modules/' . $root . '/' . $from, 'to' => 'modules/' . $root . '/' . $to]);
+                    $left = [];
                     foreach (array_reverse($done) as [$x, $y]) {
-                        @rename($y, $x);
+                        if (!@rename($y, $x)) {
+                            $left[] = $this->rel($y) . ' → ' . $this->rel($x);
+                        }
                     }
-                    throw new UpdateError('update.move_failed', ['from' => 'modules/' . $root . '/' . $from, 'to' => 'modules/' . $root . '/' . $to]);
+                    if ($left !== []) {
+                        throw new UpdateError('update.stuck', ['undo' => implode(', ', $left)], $failed);
+                    }
+                    throw $failed;
                 }
                 $done[] = [$a, $b];
             }
@@ -322,18 +345,30 @@ final class Updater
 
     /**
      * After a failed install: the stages go, the earlier backup set aside
-     * (in $roots) comes back.
+     * (in $roots) comes back, and the install's error $e is thrown – or,
+     * when that backup cannot come back, update.stuck with what to rename.
      *
      * @param list<string> $roots
+     * @throws UpdateError always
      */
-    private function restore(array $roots): void
+    private function restored(array $roots, UpdateError $e): never
     {
         foreach (self::ROOTS as $root) {
             self::remove($this->path($root, self::STAGE));
         }
+        $left = [];
         foreach ($roots as $root) {
-            @rename($this->path($root, self::OLD), $this->path($root, self::BACKUP));
+            if (!@rename($this->path($root, self::OLD), $this->path($root, self::BACKUP))) {
+                $left[] = $this->rel($this->path($root, self::OLD)) . ' → ' . $this->rel($this->path($root, self::BACKUP));
+            }
         }
+        throw $left === [] ? $e : new UpdateError('update.stuck', ['undo' => implode(', ', $left)], $e);
+    }
+
+    /** A path as the messages show it: from modules/. */
+    private function rel(string $path): string
+    {
+        return 'modules' . substr($path, strlen($this->modules));
     }
 
     /** @param callable():void $fn */
@@ -343,6 +378,8 @@ final class Updater
         if ($lock === false) {
             throw new UpdateError('update.write_failed', ['path' => 'modules/servers/.iptvos-update.lock']);
         }
+        // a browser that goes away must not stop PHP between two renames
+        $abort = ignore_user_abort(true);
         try {
             if (!flock($lock, LOCK_EX | LOCK_NB)) {
                 throw new UpdateError('update.busy');
@@ -351,13 +388,15 @@ final class Updater
         } finally {
             flock($lock, LOCK_UN);
             fclose($lock);
+            ignore_user_abort((bool) $abort);
         }
     }
 
     /** @param array<string,mixed> $m */
-    private function writeManifest(array $m): void
+    private function writeManifest(array $m): bool
     {
-        @file_put_contents($this->path('servers', self::MANIFEST), (string) json_encode($m, JSON_UNESCAPED_SLASHES));
+        $json = (string) json_encode($m, JSON_UNESCAPED_SLASHES);
+        return @file_put_contents($this->path('servers', self::MANIFEST), $json) === strlen($json);
     }
 
     /** OPcache may keep the old files' code: it is told they changed. */
