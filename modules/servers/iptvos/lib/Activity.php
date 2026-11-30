@@ -30,11 +30,11 @@ final class Activity
      * The activity of a module function from what it answered to WHMCS:
      * "success", or the error with the panel's code at the end ("… [insufficient_credits]").
      */
-    public static function fromResult(string $action, int $serviceId, string $result, string $idempotencyKey = '', int $serverId = 0, int $adminId = 0, int $durationMs = 0): self
+    public static function fromResult(string $action, int $serviceId, string $result, string $idempotencyKey = '', int $serverId = 0, int $adminId = 0, int $durationMs = 0, string $note = ''): self
     {
         $ok = $result === 'success';
         $code = !$ok && preg_match('/\[([a-z0-9_]+)\]$/', $result, $m) ? $m[1] : '';
-        return new self($action, $serviceId, $ok, $ok ? '' : $result, $code, $idempotencyKey, $serverId, $adminId, $durationMs);
+        return new self($action, $serviceId, $ok, $ok ? $note : $result, $code, $idempotencyKey, $serverId, $adminId, $durationMs);
     }
 
     /** @return array<string,string|int|null> the table's row */

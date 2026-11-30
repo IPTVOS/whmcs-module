@@ -98,7 +98,9 @@ final class FixerTest extends TestCase
         $this->panel = new FakePanel();
         \IptvOs\Whmcs\Module::$transport = $this->panel;
         $this->panel->on('POST /lines/72/renew', 200, line(72), ['idempotent-replayed' => 'true']);
-        $this->assertSame('Already renewed for invoice #88: the panel did not charge or extend again.', $this->fixer->apply(self::row('renew', 612, 72), $this->p, Panels::client($this->p)));
+        $this->assertSame('success', $this->fixer->apply(self::row('renew', 612, 72), $this->p, Panels::client($this->p)), 'renewed once for the invoice: fixed');
+        $a = self::activity();
+        $this->assertSame(['success', 'Already renewed for invoice #88: the panel did not charge or extend again.'], [end($a)['result'], end($a)['message']]);
     }
 
     public function testChangePackage(): void

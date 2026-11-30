@@ -555,9 +555,9 @@ final class Fixer
                     $pkg = $svc !== null && $svc->packageId > 0 ? $svc->packageId : null;
                     $c->renew($line, $pkg, 'whmcs:' . $sid . ':renew:' . ($invoice ?? 'fix-' . $stamp));
                     if ($c->replayed && $invoice !== null) {
-                        $msg = $l->t('err.renewed', ['invoice' => $invoice]);
-                        $this->record('fix-renew', $sid, $p, $msg, $c, $start);
-                        return $msg;
+                        // renewed once for the invoice: done, with a note
+                        $this->record('fix-renew', $sid, $p, 'success', $c, $start, $l->t('err.renewed', ['invoice' => $invoice]));
+                        return 'success';
                     }
                     break;
                 case 'change_package':
@@ -586,8 +586,8 @@ final class Fixer
         return Value::str($r['message'] ?? null, $command . ' failed');
     }
 
-    private function record(string $action, int $sid, Panel $p, string $result, Client $c, float $start): void
+    private function record(string $action, int $sid, Panel $p, string $result, Client $c, float $start, string $note = ''): void
     {
-        $this->log->record(Activity::fromResult(substr(str_replace('_', '-', $action), 0, 32), $sid, $result, $c->lastIdempotencyKey, $p->id, $this->adminId, (int) round((microtime(true) - $start) * 1000)));
+        $this->log->record(Activity::fromResult(substr(str_replace('_', '-', $action), 0, 32), $sid, $result, $c->lastIdempotencyKey, $p->id, $this->adminId, (int) round((microtime(true) - $start) * 1000), $note));
     }
 }

@@ -263,7 +263,21 @@ final class ProvisionerTest extends TestCase
         $this->store->lines[501] = 42;
         $this->store->invoices[501] = 1207;
         $this->panel->on('POST /lines/42/renew', 200, line(42), ['idempotent-replayed' => 'true']);
-        $this->assertStringContainsString('Already renewed for invoice #1207', $this->prov()->renew($this->svc()));
+        $p = $this->prov();
+        $this->assertSame('success', $p->renew($this->svc()), 'renewed once for the invoice: WHMCS\' queued Renew can be completed');
+        $this->assertStringContainsString('Already renewed for invoice #1207', $p->note);
+        $log = new class () implements \IptvOs\Whmcs\ActivityLog {
+            /** @var list<\IptvOs\Whmcs\Activity> */
+            public array $entries = [];
+
+            public function record(\IptvOs\Whmcs\Activity $a): void
+            {
+                $this->entries[] = $a;
+            }
+        };
+        $this->assertSame('success', (new \IptvOs\Whmcs\ModuleCall($p, $log))->run('renew', $this->svc(), static fn (Provisioner $p, Service $s): string => $p->renew($s)));
+        $this->assertTrue($log->entries[0]->ok);
+        $this->assertStringContainsString('Already renewed for invoice #1207', $log->entries[0]->message, 'the note in the activity');
     }
 
     public function testRenewTimeoutDoesNotChargeTwice(): void

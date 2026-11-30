@@ -36,6 +36,9 @@ final class Provisioner
         $this->lang = $lang ?? Lang::get('en');
     }
 
+    /** What the last successful call adds to its activity ("" = nothing), e.g. a renewal answered again. */
+    public string $note = '';
+
     public function client(): Client
     {
         return $this->client;
@@ -212,7 +215,10 @@ final class Provisioner
 
     /**
      * One renewal per paid invoice: the key carries the invoice, so a second
-     * Renew of the same invoice (a retry, a click) neither charges nor extends.
+     * Renew of the same invoice (a retry, a click) neither charges nor
+     * extends. It is a success – the line is renewed for the invoice, once –
+     * with a note in the activity: an error would keep WHMCS' module queue
+     * entry of a Renew whose answer was lost open for ever.
      */
     public function renew(Service $s): string
     {
@@ -224,7 +230,7 @@ final class Provisioner
             $invoice = $this->store->paidInvoiceId($s->id);
             $this->client->renew($id, $package > 0 ? $package : null, $this->idempotencyKey($s, 'renew', $invoice));
             if ($this->client->replayed && $invoice !== null) {
-                return $this->lang->t('err.renewed', ['invoice' => $invoice]);
+                $this->note = $this->lang->t('err.renewed', ['invoice' => $invoice]);
             }
             return 'success';
         });

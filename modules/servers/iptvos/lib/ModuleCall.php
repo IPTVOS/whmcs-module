@@ -27,6 +27,7 @@ final class ModuleCall
     {
         $client = $this->provisioner->client();
         $client->lastIdempotencyKey = '';
+        $this->provisioner->note = '';
         $start = ($this->clock)();
         try {
             $result = $fn($this->provisioner, $s);
@@ -34,13 +35,13 @@ final class ModuleCall
             $this->record($action, $s, 'error: ' . $e->getMessage(), $client->lastIdempotencyKey, $start);
             throw $e;
         }
-        $this->record($action, $s, $result, $client->lastIdempotencyKey, $start);
+        $this->record($action, $s, $result, $client->lastIdempotencyKey, $start, $this->provisioner->note);
         return $result;
     }
 
-    private function record(string $action, Service $s, string $result, string $key, float $start): void
+    private function record(string $action, Service $s, string $result, string $key, float $start, string $note = ''): void
     {
         $ms = (int) round((($this->clock)() - $start) * 1000);
-        $this->log->record(Activity::fromResult($action, $s->id, $result, $key, $this->serverId, $this->adminId, $ms));
+        $this->log->record(Activity::fromResult($action, $s->id, $result, $key, $this->serverId, $this->adminId, $ms, $note));
     }
 }
