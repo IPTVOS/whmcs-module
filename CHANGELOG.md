@@ -4,7 +4,7 @@ One version for both modules in the zip: the provisioning module
 (`modules/servers/iptvos`) and the addon IPTV OS Manager
 (`modules/addons/iptvos`). Newest first.
 
-## 1.0.0 – unreleased
+## 1.0.0 – 2026-11-30
 
 The first public version. Runs on WHMCS 9.0 and 9.1, PHP 8.2 to 8.4.
 
