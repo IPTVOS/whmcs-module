@@ -202,6 +202,30 @@ final class ClientTest extends TestCase
         $this->assertSame('{"portal":"********"}', \IptvOs\Whmcs\Mask::apply('{"portal":"https://tv.example.com/p/?a=1\\u0026b=Zx81kq"}', [$portal]));
     }
 
+    /**
+     * IPT-574: the panel's access answer as Go writes it (url.PathEscape in the
+     * playlist path, url.Values in the query, encoding/json's &).
+     */
+    public function testMaskPasswordInThePanelsLinks(): void
+    {
+        $pw = 'Ab+c%d!e@f=g:h;~&';
+        $go = '{"legacy":"https://tv.example.com/get.php?password=Ab%2Bc%25d%21e%40f%3Dg%3Ah%3B~%26&type=m3u&username=demo1234",'
+            . '"m3u":"https://tv.example.com/playlist/demo1234/Ab+c%25d%21e@f=g:h%3B~&/m3u?output=ts",'
+            . '"password":"Ab+c%d!e@f=g:h;~&",'
+            . '"player_api":"https://tv.example.com/player_api.php?password=Ab%2Bc%25d%21e%40f%3Dg%3Ah%3B~%26&username=demo1234"}';
+        $want = '{"legacy":"https://tv.example.com/get.php?password=********&type=m3u&username=demo1234",'
+            . '"m3u":"https://tv.example.com/playlist/demo1234/********/m3u?output=ts",'
+            . '"password":"********",'
+            . '"player_api":"https://tv.example.com/player_api.php?password=********&username=demo1234"}';
+        $this->assertSame($want, \IptvOs\Whmcs\Mask::apply($go, [$pw]));
+        $this->assertSame('Ab+c%25d%21e@f=g:h%3B~&', \IptvOs\Whmcs\Mask::goPathEscape($pw));
+        // a password WHMCS does not know (changed in the panel): the links' shape still masks it
+        $this->assertSame(
+            '{"m3u":"https://tv.example.com/playlist/demo1234/********/m3u_plus?output=ts","player_api":"https://tv.example.com/player_api.php?password=********&username=demo1234"}',
+            \IptvOs\Whmcs\Mask::apply('{"m3u":"https://tv.example.com/playlist/demo1234/Other%21pw/m3u_plus?output=ts","player_api":"https://tv.example.com/player_api.php?password=Other%21pw&username=demo1234"}', []),
+        );
+    }
+
     public function testLogMasksKeyPasswordAndPortal(): void
     {
         $access = [
