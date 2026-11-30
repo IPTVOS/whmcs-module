@@ -130,6 +130,8 @@ final class Health
         try {
             $ping = $c->ping();
             $h['latency_ms'] = (int) round(($clock() - $start) * 1000);
+            // the update notice learns of a new module version here too (the dashboard's Test, not only a service tab)
+            (new Updates())->record($p->id, $ping);
             $scopes = Value::strings($ping['scopes'] ?? null);
             $h['api_version'] = Value::int($ping['api_version'] ?? null);
             $h['panel_version'] = Value::str($ping['panel_version'] ?? null);

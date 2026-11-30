@@ -264,6 +264,10 @@ final class ManagerTest extends TestCase
     {
         $this->post(['do' => 'test', 'server' => '1']);
         $this->assertStringStartsWith('success: Main answered in ', $this->flash());
+        $this->assertNull((new \IptvOs\Whmcs\Updates())->available(), 'the panel offers no newer module');
+        \IptvOs\Whmcs\Module::$transport = (new FakePanel())->on('GET /ping', 200, World::ping(['whmcs_module' => UpdatesTest::module('9.0.0')]))->on('GET /credits', 200, ['credits' => 1240]);
+        $this->post(['do' => 'test', 'server' => '1']);
+        $this->assertSame('9.0.0', (new \IptvOs\Whmcs\Updates())->available()?->release->version, 'Test tells the update notice of a new version at once');
         $this->post(['do' => 'test', 'server' => '99']);
         $this->assertSame('danger: That panel (WHMCS server) does not exist any more.', $this->flash());
         \IptvOs\Whmcs\Module::$transport = (new FakePanel())->fail('GET /ping', 'unauthorized', 'Invalid API key', 401);
