@@ -1,20 +1,41 @@
-# IPTV OS – WHMCS module
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/IPTVOS/.github/main/assets/banners/whmcs-module-dark.svg">
+  <img alt="IPTVOS WHMCS module: sell IPTV OS lines from WHMCS: provisioning and a management addon." src="https://raw.githubusercontent.com/IPTVOS/.github/main/assets/banners/whmcs-module-light.svg" width="100%">
+</picture>
 
-WHMCS modules for IPTV OS panels, in one zip:
+<p align="center">
+  <a href="https://github.com/IPTVOS/whmcs-module/releases"><img alt="Release" src="https://img.shields.io/github/v/release/IPTVOS/whmcs-module?style=flat-square&labelColor=0b1220&color=34d399&label=release"></a>
+  <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d399?style=flat-square&labelColor=0b1220"></a>
+  <a href="https://iptv-os.com"><img alt="Website" src="https://img.shields.io/badge/website-iptv--os.com-34d399?style=flat-square&labelColor=0b1220"></a>
+  <a href="https://docs.iptv-os.com/api-and-whmcs"><img alt="Docs" src="https://img.shields.io/badge/docs-docs.iptv--os.com-34d399?style=flat-square&labelColor=0b1220"></a>
+</p>
 
-- **IPTV OS** (`modules/servers/iptvos/`), the provisioning module: WHMCS
-  creates, suspends, unsuspends, renews, changes and deletes lines in your
-  panel through its Reseller API v1, and your clients see their access
-  details in the WHMCS client area.
-- **IPTV OS Manager** (`modules/addons/iptvos/`), the addon: a dashboard of
-  your panels, the reconciliation of WHMCS against the panels (also daily on
-  WHMCS' cron), the import of existing lines, the activity record, bulk
-  actions, settings and an admin home widget. The provisioning module works
-  without it.
+<p align="center"><b>Sell IPTV OS lines from WHMCS 9: a provisioning module and the IPTV OS Manager addon. MIT.</b></p>
 
-Both share one library (`modules/servers/iptvos/lib/`) and one version (see
-`CHANGELOG.md`). MIT licence (see `LICENSE`); the panel keeps its own
-licence. The module never contacts anyone but your panel.
+<p align="center">
+  <a href="https://github.com/IPTVOS/whmcs-module/releases">Download</a> ·
+  <a href="https://docs.iptv-os.com/api-and-whmcs">Docs</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="https://iptv-os.com">IPTV OS</a>
+</p>
+
+WHMCS modules for IPTV OS panels, in one zip: the **IPTV OS** provisioning
+module (`modules/servers/iptvos/`) and the **IPTV OS Manager** addon
+(`modules/addons/iptvos/`). Both share one library
+(`modules/servers/iptvos/lib/`) and one version (see `CHANGELOG.md`).
+
+## Features
+
+- **Provisioning**: WHMCS creates, suspends, unsuspends, renews, changes and
+  deletes lines in your panel through its Reseller API v1.
+- **Client area**: your clients see their access details in WHMCS.
+- **IPTV OS Manager**: a dashboard of your panels, reconciliation of WHMCS
+  against the panels (also daily on WHMCS' cron), import of existing lines,
+  the activity record, bulk actions and an admin home widget. The
+  provisioning module works without it.
+- **Setup wizard** and a **Test Connection** that checks the key's scopes.
+- **Five languages**: English, German, Turkish, French and Spanish.
+- **Talks only to your panel**: the module never contacts anyone else.
 
 ## Requirements
 
@@ -27,7 +48,8 @@ licence. The module never contacts anyone but your panel.
 
 1. Download the module in the panel under **Account › API keys › WHMCS
    module** (the version made for that panel; it is also a file of every
-   IPTV OS release) and unpack `iptvos-whmcs-<version>.zip` into the WHMCS
+   IPTV OS release and of this repository's
+   [releases](https://github.com/IPTVOS/whmcs-module/releases)) and unpack `iptvos-whmcs-<version>.zip` into the WHMCS
    folder. It holds `modules/servers/iptvos/` and `modules/addons/iptvos/`.
    To update, unpack the newer zip over both (see *Updates*).
 2. In the panel, create an API key under **Account › API keys** with the
@@ -53,9 +75,12 @@ licence. The module never contacts anyone but your panel.
    and the server group.
    (Or let the setup wizard do steps 3 and 4, see *Setup wizard*.)
 5. Optional, recommended: **System Settings › Addon Modules › IPTV OS
-   Manager › Activate**, then **Configure** to choose the admin roles that
-   may open it (Access Control). Activating makes the addon's tables; it
-   checks the WHMCS and PHP versions first.
+   Manager › Activate**. Activating checks the WHMCS and PHP versions,
+   makes the addon's tables and, while no admin role has access yet, gives
+   it to the Full Administrator role (and to the activating admin's), so
+   **Addons › IPTV OS Manager** is in the menu right away. **Configure ›
+   Access Control** adds more roles; Activate and an update never take one
+   away.
 
 ## Setup wizard
 
@@ -237,6 +262,11 @@ can import or link them.
 ## IPTV OS Manager
 
 **Addons › IPTV OS Manager**, the admin roles WHMCS' Access Control lets in.
+WHMCS' sidebar on its pages links each of them: Dashboard, Reconciliation
+(with the open count), Import, Activity, Settings, **Run the setup**,
+**Updates** (the update notice or "up to date", the version and Roll back)
+and the docs, each for the roles that may use it (Import for the roles the
+settings let import, the setup for the Full Administrator).
 
 - **Dashboard:** panels reachable, the lowest credit balance, open
   mismatches, active services; per panel its status, latency, API version,
@@ -354,14 +384,15 @@ API v1 has no field for them yet.
 ## Development
 
 ```sh
-scripts/ci/setup-tools.sh        # the local CI's tools, no root: php 8.2/8.3/8.4, pcov, phpunit, phpstan
-integrations/whmcs/test.sh       # php -l and PHPUnit on each PHP, PHPStan, coverage, the zip
-integrations/whmcs/build.sh      # dist/iptvos-whmcs-<version>.zip
+./test.sh                  # php -l and PHPUnit on each PHP, PHPStan, coverage, the zip
+./build.sh                 # dist/iptvos-whmcs-<version>.zip
+scripts/ci.sh              # the CI: shellcheck, test.sh on PHP 8.2, 8.3 and 8.4
+scripts/release.sh 1.0.1   # the zip and its SHA256SUMS; --publish: the tag and the GitHub release
 ```
 
-`test.sh` takes the PHPs in `PHP_BINS` (the local CI and GitHub test 8.2,
-8.3 and 8.4), PHPUnit and PHPStan as phars (`PHPUNIT_PHAR`,
-`PHPSTAN_PHAR`). It fails when:
+`test.sh` takes the PHPs in `PHP_BINS` (the CI tests 8.2, 8.3 and 8.4),
+PHPUnit and PHPStan as phars (`PHPUNIT_PHAR`, `PHPSTAN_PHAR`). It fails
+when:
 
 - a file does not parse or a test fails on one of the PHPs;
 - PHPStan finds anything at level max (`phpstan.neon`). It checks the code
@@ -379,4 +410,39 @@ version: `Module::VERSION` in `lib/Service.php`, a `## <version>` section in
 `CHANGELOG.md` (`build.sh` refuses without one) and, when the tables change,
 a step in `lib/Migrations.php`.
 
-The API contract is `core/internal/apiv1/openapi.json`.
+The API contract is the panel's Reseller API v1, described in the manual's
+chapter [API & WHMCS](https://docs.iptv-os.com/api-and-whmcs).
+
+The CI is IPTV OS' own CI server, not GitHub Actions: it runs
+`scripts/ci.sh` on every push to a pull request and to `main` and sets the
+`local-ci` commit status. A pull request is merged only with it green.
+
+Each version is a tag `v<version>` and a GitHub release with the zip and
+its `SHA256SUMS` (`scripts/release.sh <version> --publish`). The IPTV OS
+panel pins the release it ships by its checksum, and its release signs that
+checksum with the release key, which the one-click update checks.
+
+## Documentation
+
+- [docs.iptv-os.com/api-and-whmcs](https://docs.iptv-os.com/api-and-whmcs): the panel side (API keys, Reseller API).
+- [CHANGELOG.md](CHANGELOG.md): what each version changes.
+
+## Contributing
+
+Bug reports and pull requests are welcome. See the organization's
+[CONTRIBUTING.md](https://github.com/IPTVOS/.github/blob/main/CONTRIBUTING.md);
+security problems go to [SECURITY.md](https://github.com/IPTVOS/.github/blob/main/SECURITY.md), not to issues.
+
+## Licence
+
+[MIT](LICENSE). The IPTV OS panel keeps its own licence. The IPTV OS name and
+logo are not covered by the MIT licence.
+
+---
+
+<p align="center">
+  <sub>Made by <a href="https://iptv-os.com">IPTV OS</a> ·
+  <a href="https://docs.iptv-os.com">Docs</a> ·
+  <a href="https://github.com/IPTVOS">GitHub</a> ·
+  <a href="https://discord.gg/V3rVVaVP2H">Discord</a></sub>
+</p>

@@ -4,10 +4,10 @@
 # (phpstan.neon); the library's line coverage (modules/servers/iptvos/lib) is
 # at least 85 %; the zip builds with both modules. A missing tool fails.
 #
-#   integrations/whmcs/test.sh
+#   ./test.sh                   (scripts/ci.sh runs it on 8.2, 8.3 and 8.4)
 #
-#   PHP_BINS      the PHPs to test on, oldest first (default "php"); the local CI
-#                 and GitHub test 8.2, 8.3 and 8.4, the PHPs WHMCS 9 runs on
+#   PHP_BINS      the PHPs to test on, oldest first (default "php"); the CI
+#                 (scripts/ci.sh) tests 8.2, 8.3 and 8.4, the PHPs WHMCS 9 runs on
 #   PHPUNIT_PHAR  PHPUnit's phar, run with each PHP (default: the phpunit on
 #                 PATH, only with PHP_BINS=php)
 #   PHPSTAN_PHAR  PHPStan's phar, run with the newest PHP (default: phpstan on PATH)
@@ -52,7 +52,7 @@ echo "== PHPStan"
 if [ -n "$PHPSTAN_PHAR" ]; then
   "$newest" "$PHPSTAN_PHAR" analyse --configuration phpstan.neon --memory-limit=1G --no-progress
 else
-  command -v phpstan >/dev/null || die "no phpstan (PHPSTAN_PHAR or phpstan on PATH; scripts/ci/setup-tools.sh)"
+  command -v phpstan >/dev/null || die "no phpstan (PHPSTAN_PHAR or phpstan on PATH)"
   phpstan analyse --configuration phpstan.neon --memory-limit=1G --no-progress
 fi
 
@@ -66,7 +66,7 @@ if [ -z "$cov" ]; then
     done
   done
 fi
-[ -n "$cov" ] || die "no PHP with pcov or Xdebug for the coverage (COVERAGE_PHP; scripts/ci/setup-tools.sh puts pcov next to the local CI's php)"
+[ -n "$cov" ] || die "no PHP with pcov or Xdebug for the coverage (COVERAGE_PHP)"
 XDEBUG_MODE=coverage phpunit_with "$cov -d pcov.enabled=1" --configuration phpunit.xml --coverage-clover "$TMP/clover.xml" >/dev/null
 # shellcheck disable=SC2086
 $cov tests/check-coverage.php "$TMP/clover.xml" "$MIN_COVERAGE"

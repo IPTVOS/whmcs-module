@@ -1,7 +1,7 @@
 # PHPStan on both modules: the strictest level, against WHMCS' API in
 # stubs/whmcs.stub, for every PHP the module supports (8.2–8.4).
 #
-#   php phpstan.phar analyse --configuration integrations/whmcs/phpstan.neon
+#   php phpstan.phar analyse --configuration phpstan.neon
 parameters:
     level: max
     phpVersion:

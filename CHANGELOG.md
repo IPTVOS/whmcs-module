@@ -4,6 +4,25 @@ One version for both modules in the zip: the provisioning module
 (`modules/servers/iptvos`) and the addon IPTV OS Manager
 (`modules/addons/iptvos`). Newest first.
 
+## 1.0.1 – 2026-11-30
+
+- **IPTV OS Manager is in the Addons menu after Activate.** WHMCS lists an
+  addon under *Addons* only for the roles in its Access Control, and writes
+  them only when an admin saves it; activating alone left the menu with
+  "Apps & Integrations" and the sidebar empty. Activate now gives the Full
+  Administrator role (and the activating admin's) access while no role has
+  it, in WHMCS' own two places (the addon's `access` and
+  `AddonModulesPerms`); the update to 1.0.1 does the same for an addon
+  activated with 1.0.0. Roles an admin chose stay; none is taken away
+  (IPT-597).
+- **Sidebar links:** on the addon's pages WHMCS' sidebar has Dashboard,
+  Reconciliation (with the open count), Import, Activity, Settings, Run the
+  setup, Updates and Docs, each for the roles that may use it. **Updates**
+  shows the update notice, or that this is the newest version, with the
+  status and Roll back.
+- **Settings** links the WHMCS Access Control it names (*Open Access
+  Control*, for the Full Administrator).
+
 ## 1.0.0 – 2026-11-30
 
 The first public version. Runs on WHMCS 9.0 and 9.1, PHP 8.2 to 8.4.

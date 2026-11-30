@@ -18,6 +18,7 @@ if (!defined('WHMCS')) {
     die('This file cannot be accessed directly');
 }
 
+use IptvOs\Whmcs\Access;
 use IptvOs\Whmcs\Activity;
 use IptvOs\Whmcs\Lang;
 use IptvOs\Whmcs\Manager;
@@ -106,6 +107,8 @@ function iptvos_activate(): array
     } catch (\Throwable $e) {
         return ['status' => 'error', 'description' => $l->t('addon.activate_failed', ['error' => $e->getMessage()])];
     }
+    // Addons › IPTV OS Manager in the menu right away (Access, lib/manager/Access.php)
+    Access::grant(Whmcs::adminId(), $l->t('addon.name'));
     // WHMCS shows this after Activate; the addon's page then opens the setup
     return ['status' => 'success', 'description' => $l->t('addon.activated') . ' ' . $l->t('setup.activated_hint')];
 }
@@ -125,7 +128,8 @@ function iptvos_deactivate(): array
 
 /**
  * WHMCS calls it once after a newer zip was unpacked, with the version
- * that was installed before.
+ * that was installed before. An addon activated before 1.0.1 may have no
+ * role in the Addons menu: Access gives it the Full Administrator's.
  *
  * @param array<string,mixed> $vars
  */
@@ -135,6 +139,7 @@ function iptvos_upgrade(array $vars): void
         return;
     }
     (new Migrations(\WHMCS\Database\Capsule::schema()))->upgrade(Value::str($vars['version'] ?? null));
+    Access::grant(Whmcs::adminId(), Lang::forAdmin()->t('addon.name'));
 }
 
 /**
@@ -177,6 +182,28 @@ function iptvos_output(array $vars): void
     if (!iptvos_addon_send($out)) {
         echo $problem . $out->html . iptvos_addon_status($l, $updates->backupRow());
     }
+}
+
+/**
+ * The addon's own links in WHMCS' sidebar ({$addon_module_sidebar}, above
+ * the list of addons): the pages, the setup and the updates, each for the
+ * roles that may use it (Manager::sidebar).
+ *
+ * @param array<string,mixed> $vars
+ */
+function iptvos_sidebar(array $vars): string
+{
+    if (!iptvos_addon_lib()) {
+        return '';
+    }
+    $get = Value::map($_GET);
+    $page = Value::str($get['page'] ?? null);
+    $current = match (true) {
+        Value::str($get['update'] ?? null) !== '' => 'updates',
+        $page === 'setup' || ($page === '' && SetupWizard::needed()) => 'setup',
+        default => $page !== '' ? $page : 'dashboard',
+    };
+    return (new Manager(Value::str($vars['modulelink'] ?? null, UpdatePage::ADDON_LINK), Whmcs::adminId(), Lang::forAdmin()))->sidebar($current);
 }
 
 /**

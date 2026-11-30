@@ -10,6 +10,7 @@ use IptvOs\Whmcs\Health;
 use IptvOs\Whmcs\Lang;
 use IptvOs\Whmcs\Manager;
 use IptvOs\Whmcs\ManagerSettings;
+use IptvOs\Whmcs\Module;
 use IptvOs\Whmcs\Mismatch;
 use IptvOs\Whmcs\Mismatches;
 use IptvOs\Whmcs\Page;
@@ -88,7 +89,7 @@ final class ManagerTest extends TestCase
         $this->seed();
         $html = $this->get();
         foreach ([
-            'iptvos-admin.css', 'IPTV OS Manager', 'Module 1.0.0 · 3 panels', '<li class="active"><a href="addonmodules.php?module=iptvos&amp;page=dashboard">',
+            'iptvos-admin.css', 'IPTV OS Manager', 'Module ' . Module::VERSION . ' · 3 panels', '<li class="active"><a href="addonmodules.php?module=iptvos&amp;page=dashboard">',
             'Reconciliation <span class="badge">7</span>', 'Panels reachable', '2 / 2', 'Lowest credit balance', '1,240', 'alert below 200',
             'Open mismatches', 'last check 03:00', '>2<', 'Active services', '1 suspended',
             'panel.example.com · example-reseller · reseller', 'Reachable', 'WHMCS preset', '203.0.113.24', 'insufficient_credits',
@@ -118,8 +119,8 @@ final class ManagerTest extends TestCase
     public function testHeaderOfOnePanel(): void
     {
         Capsule::$tables['tblservers'] = array_slice(Capsule::$tables['tblservers'], 0, 1);
-        $this->assertStringContainsString('Module 1.0.0 · 1 panel<', $this->get());
-        $this->assertStringContainsString('Modul 1.0.0 · 1 Panel<', $this->manager(1, 'de')->handle([], [])->html);
+        $this->assertStringContainsString('Module ' . Module::VERSION . ' · 1 panel<', $this->get());
+        $this->assertStringContainsString('Modul ' . Module::VERSION . ' · 1 Panel<', $this->manager(1, 'de')->handle([], [])->html);
     }
 
     public function testDashboardOfAPanelThatIsDownOrLow(): void
@@ -434,6 +435,29 @@ final class ManagerTest extends TestCase
         $this->assertSame([1, 3], ManagerSettings::load()->roles('roles_fix'));
         $this->post(['do' => 'settings', 'username_style' => 'x', 'line_kind' => 'line', 'alert_to' => 'system', 'schedule' => 'daily', 'credit_alert' => '1', 'expiry_tolerance' => '1', 'package_cache' => '1'], ['page' => 'settings']);
         $this->assertSame('warning: Saved, except: Username of new lines', $this->flash());
+    }
+
+    public function testSidebarFollowsTheRoles(): void
+    {
+        $this->seed();
+        $full = $this->manager(1)->sidebar('reconcile');
+        $this->assertStringContainsString('<li class="active"><a href="addonmodules.php?module=iptvos&amp;page=reconcile" style="font-weight:700"><i class="fas fa-fw fa-balance-scale"></i> Reconciliation <span class="badge">7</span></a></li>', $full, 'with the open count');
+        $this->assertStringContainsString('page=import"', $full);
+        $this->assertStringContainsString('page=setup"', $full);
+        $support = $this->manager(3)->sidebar('dashboard');
+        $this->assertStringNotContainsString('page=import"', $support, 'Support Operator may not import');
+        $this->assertStringNotContainsString('page=setup"', $support, 'the setup is the Full Administrator\'s');
+        $this->assertStringContainsString('page=settings"', $support, 'the settings to read');
+        $this->assertStringContainsString('update=status"', $support);
+        ManagerSettings::load()->update(['roles_import' => ['3']]);
+        $this->assertStringContainsString('page=import"', $this->manager(3)->sidebar('dashboard'), 'once the settings let it');
+        $this->assertStringContainsString('> Abgleich <span class="badge">7</span>', $this->manager(1, 'de')->sidebar(''));
+    }
+
+    public function testSettingsLinkToTheAccessControl(): void
+    {
+        $this->assertStringContainsString('<a href="configaddonmods.php#iptvos"><i class="fas fa-user-lock"></i> Open Access Control</a>', $this->get(['page' => 'settings']));
+        $this->assertStringNotContainsString('configaddonmods.php', $this->get(['page' => 'settings'], 2), 'only the Full Administrator changes it');
     }
 
     public function testBannerAndMoreTabs(): void
