@@ -339,7 +339,7 @@ final class Manager
         $mark = '<svg class="iptvos-header__mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0b1220"/><rect x="8" y="9" width="3.6" height="14" rx="1.2" fill="#fff"/><path d="M14.4 10.3c0-1 1.1-1.6 1.9-1.1l8.3 5.7c.8.5.8 1.7 0 2.2l-8.3 5.7c-.8.5-1.9-.1-1.9-1.1z" fill="#fff"/></svg>';
         $out = '<link rel="stylesheet" href="../modules/addons/iptvos/assets/iptvos-admin.css?v=' . Html::e(Module::VERSION) . '">'
             . '<div class="iptvos-admin"><div class="iptvos-header">' . $mark . '<div><h1 class="iptvos-header__title">' . Html::e($l->t('addon.name')) . '</h1>'
-            . '<div class="iptvos-header__version">' . Html::e($l->t('mgr.header_version', ['version' => Module::VERSION, 'n' => $panels])) . '</div></div>'
+            . '<div class="iptvos-header__version">' . Html::e($l->t($panels === 1 ? 'mgr.header_version_one' : 'mgr.header_version', ['version' => Module::VERSION, 'n' => $panels])) . '</div></div>'
             . '<div class="iptvos-header__aside"><a class="btn btn-default btn-sm" href="' . Html::e(Html::link($this->link, ['page' => 'setup'])) . '"><i class="fas fa-magic"></i> ' . Html::e($l->t('setup.open')) . '</a>'
             . '<a class="btn btn-default btn-sm" href="https://docs.iptv-os.com/" target="_blank" rel="noopener noreferrer"><i class="fas fa-book"></i> ' . Html::e($l->t('mgr.docs')) . '</a></div></div>';
         $out .= $this->banner;
