@@ -27,7 +27,8 @@ licence. The module never contacts anyone but your panel.
 
 1. Download the module in the panel under **Account › API keys › WHMCS
    module** (the version made for that panel; it is also a file of every
-   IPTV OS release) and unpack `iptvos-whmcs-<version>.zip` into the WHMCS
+   IPTV OS release and of this repository's
+   [releases](https://github.com/IPTVOS/whmcs-module/releases)) and unpack `iptvos-whmcs-<version>.zip` into the WHMCS
    folder. It holds `modules/servers/iptvos/` and `modules/addons/iptvos/`.
    To update, unpack the newer zip over both (see *Updates*).
 2. In the panel, create an API key under **Account › API keys** with the
@@ -362,14 +363,15 @@ API v1 has no field for them yet.
 ## Development
 
 ```sh
-scripts/ci/setup-tools.sh        # the local CI's tools, no root: php 8.2/8.3/8.4, pcov, phpunit, phpstan
-integrations/whmcs/test.sh       # php -l and PHPUnit on each PHP, PHPStan, coverage, the zip
-integrations/whmcs/build.sh      # dist/iptvos-whmcs-<version>.zip
+./test.sh                  # php -l and PHPUnit on each PHP, PHPStan, coverage, the zip
+./build.sh                 # dist/iptvos-whmcs-<version>.zip
+scripts/ci.sh              # the CI: shellcheck, test.sh on PHP 8.2, 8.3 and 8.4
+scripts/release.sh 1.0.1   # the zip and its SHA256SUMS; --publish: the tag and the GitHub release
 ```
 
-`test.sh` takes the PHPs in `PHP_BINS` (the local CI and GitHub test 8.2,
-8.3 and 8.4), PHPUnit and PHPStan as phars (`PHPUNIT_PHAR`,
-`PHPSTAN_PHAR`). It fails when:
+`test.sh` takes the PHPs in `PHP_BINS` (the CI tests 8.2, 8.3 and 8.4),
+PHPUnit and PHPStan as phars (`PHPUNIT_PHAR`, `PHPSTAN_PHAR`). It fails
+when:
 
 - a file does not parse or a test fails on one of the PHPs;
 - PHPStan finds anything at level max (`phpstan.neon`). It checks the code
@@ -387,4 +389,14 @@ version: `Module::VERSION` in `lib/Service.php`, a `## <version>` section in
 `CHANGELOG.md` (`build.sh` refuses without one) and, when the tables change,
 a step in `lib/Migrations.php`.
 
-The API contract is `core/internal/apiv1/openapi.json`.
+The API contract is the panel's Reseller API v1, described in the manual's
+chapter [API & WHMCS](https://docs.iptv-os.com/api-and-whmcs).
+
+The CI is IPTV OS' own CI server, not GitHub Actions: it runs
+`scripts/ci.sh` on every push to a pull request and to `main` and sets the
+`local-ci` commit status. A pull request is merged only with it green.
+
+Each version is a tag `v<version>` and a GitHub release with the zip and
+its `SHA256SUMS` (`scripts/release.sh <version> --publish`). The IPTV OS
+panel pins the release it ships by its checksum, and its release signs that
+checksum with the release key, which the one-click update checks.

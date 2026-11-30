@@ -5,16 +5,18 @@
 # CHANGELOG.md (and its whmcs.json and logo.png, the card in WHMCS' Apps &
 # Integrations), to unpack into the WHMCS folder. The version is
 # Module::VERSION (lib/Service.php), the addon's too; the files carry the
-# time of the last commit, so the same commit gives the same zip.
+# author time of the last commit that changed one of them, so the same
+# files give the same zip (a commit to scripts/ or tests/ does not change
+# it, nor does a rebase).
 #
-#   integrations/whmcs/build.sh [OUTDIR]     default integrations/whmcs/dist
+#   ./build.sh [OUTDIR]     default dist/
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="${1:-$HERE/dist}"
 VERSION="$(sed -n "s/.*const VERSION = '\([^']*\)'.*/\1/p" "$HERE/modules/servers/iptvos/lib/Service.php")"
 [ -n "$VERSION" ] || { echo "no Module::VERSION in lib/Service.php" >&2; exit 1; }
 grep -q "^## $VERSION\b" "$HERE/CHANGELOG.md" || { echo "CHANGELOG.md has no section ## $VERSION" >&2; exit 1; }
-EPOCH="$(git -C "$HERE" log -1 --format=%ct -- . 2>/dev/null || true)"
+EPOCH="$(git -C "$HERE" log -1 --format=%at -- modules LICENSE README.md CHANGELOG.md 2>/dev/null || true)"
 mkdir -p "$OUT"
 ZIP="$OUT/iptvos-whmcs-$VERSION.zip"
 python3 - "$HERE" "$ZIP" "${EPOCH:-315532800}" <<'EOF'
