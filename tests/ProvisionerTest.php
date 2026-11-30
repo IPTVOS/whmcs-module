@@ -404,4 +404,20 @@ final class ProvisionerTest extends TestCase
         $this->assertSame('00:1A:79:AA:BB:CC', Provisioner::mac('001a79aabbcc'));
         $this->assertSame('', Provisioner::mac('00:1A:79'));
     }
+
+    /** WHMCS refuses a client's password without a digit: every one has a lower-case and an upper-case letter and a digit. */
+    public function testRandomPasswordHasEveryKindOfCharacter(): void
+    {
+        $firsts = [];
+        for ($i = 0; $i < 2000; $i++) {
+            $pw = Provisioner::randomPassword(20);
+            $this->assertSame(20, strlen($pw));
+            $this->assertMatchesRegularExpression('/^(?=.*[a-z])(?=.*[A-Z])(?=.*[2-9])[a-zA-Z2-9]+$/', $pw);
+            $this->assertDoesNotMatchRegularExpression('/[01lIoO]/', $pw, 'no characters that look alike');
+            $firsts[$pw[0]] = true;
+        }
+        $this->assertGreaterThan(30, count($firsts), 'the required characters are not always in front');
+        $this->assertMatchesRegularExpression('/^(?=.*[a-z])(?=.*[A-Z])(?=.*[2-9]).{12}$/', Provisioner::randomPassword());
+        $this->assertSame(2, strlen(Provisioner::randomPassword(2)));
+    }
 }

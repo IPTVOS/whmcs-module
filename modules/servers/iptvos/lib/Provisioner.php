@@ -466,14 +466,26 @@ final class Provisioner
         return $n >= 4 && $n <= 72 && !preg_match('~[/?#&\s]~', $p);
     }
 
+    /**
+     * A random password with at least one lower-case letter, one upper-case
+     * letter and one digit (from 3 characters on): WHMCS refuses a client's
+     * password without a digit, even with skipvalidation, and 8 of the 55
+     * characters are digits, so about 4 % of 20 random ones had none.
+     */
     public static function randomPassword(int $len = 12): string
     {
-        $out = '';
-        $max = strlen(self::PASSWORD_CHARS) - 1;
+        $sets = ['abcdefghjkmnpqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789'];
+        $chars = [];
         for ($i = 0; $i < $len; $i++) {
-            $out .= self::PASSWORD_CHARS[random_int(0, $max)];
+            $from = $i < count($sets) ? $sets[$i] : self::PASSWORD_CHARS;
+            $chars[] = $from[random_int(0, strlen($from) - 1)];
         }
-        return $out;
+        // the required characters at random places (Fisher–Yates)
+        for ($i = $len - 1; $i > 0; $i--) {
+            $j = random_int(0, $i);
+            [$chars[$i], $chars[$j]] = [$chars[$j], $chars[$i]];
+        }
+        return implode('', $chars);
     }
 
     /** "001a79aabbcc" / "00-1A-79-…" → "00:1A:79:AA:BB:CC"; "" when it is no MAC. */
