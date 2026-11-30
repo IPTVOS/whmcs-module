@@ -2,7 +2,8 @@
 # Builds the WHMCS module's zip: iptvos-whmcs-<version>.zip with both modules,
 # modules/servers/iptvos/ (provisioning, and the shared lib/) and
 # modules/addons/iptvos/ (IPTV OS Manager), each with LICENSE, README.md and
-# CHANGELOG.md, to unpack into the WHMCS folder. The version is
+# CHANGELOG.md (and its whmcs.json and logo.png, the card in WHMCS' Apps &
+# Integrations), to unpack into the WHMCS folder. The version is
 # Module::VERSION (lib/Service.php), the addon's too; the files carry the
 # time of the last commit, so the same commit gives the same zip.
 #

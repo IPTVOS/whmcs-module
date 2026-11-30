@@ -81,6 +81,7 @@ need = ["modules/servers/iptvos/iptvos.php", "modules/servers/iptvos/lib/autoloa
         "modules/addons/iptvos/hooks.php", "modules/addons/iptvos/assets/iptvos-admin.css"]
 need += [m + f for m in ("modules/servers/iptvos/", "modules/addons/iptvos/") for f in ("LICENSE", "README.md", "CHANGELOG.md")]
 need += ["modules/servers/iptvos/lang/%s%s.php" % (d, c) for d in ("", "manager/") for c in ("en", "de", "tr", "fr", "es")]
+need += [m + f for m in ("modules/servers/iptvos/", "modules/addons/iptvos/") for f in ("whmcs.json", "logo.png")]
 missing = [n for n in need if n not in names]
 stray = [n for n in names if not n.startswith(("modules/servers/iptvos/", "modules/addons/iptvos/"))]
 if missing or stray:

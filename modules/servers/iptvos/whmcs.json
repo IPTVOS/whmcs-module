@@ -1,0 +1,33 @@
+{
+    "schema": "1.0",
+    "type": "whmcs-servers",
+    "name": "iptvos",
+    "license": "MIT",
+    "category": "provisioning",
+    "description": {
+        "name": "IPTV OS",
+        "tagline": "Sell IPTV lines from WHMCS: create, suspend, renew and delete them in your IPTV OS panel.",
+        "long": "The provisioning module for IPTV OS panels. WHMCS creates, suspends, unsuspends, renews, changes and deletes lines in your panel through its Reseller API v1, and your clients see their access details in the WHMCS client area. Every write is idempotent, so a retried renewal never charges twice. The addon IPTV OS Manager comes in the same zip.",
+        "features": [
+            "Create, Suspend, Unsuspend, Terminate, Renew and Change Package on your panel",
+            "Access details and password reset in the client area",
+            "Idempotent writes: a retry never charges twice",
+            "API key and line passwords masked in the module log"
+        ]
+    },
+    "logo": {
+        "filename": "logo.png"
+    },
+    "support": {
+        "homepage": "https://iptv-os.com/",
+        "learn_more": "https://iptv-os.com/features/resellers",
+        "support_url": "https://iptv-os.com/customer/support",
+        "docs_url": "https://docs.iptv-os.com/api-and-whmcs"
+    },
+    "authors": [
+        {
+            "name": "IPTV OS",
+            "homepage": "https://iptv-os.com/"
+        }
+    ]
+}

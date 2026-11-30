@@ -12,6 +12,11 @@ The first public version. Runs on WHMCS 9.0 and 9.1, PHP 8.2 to 8.4.
   **IPTV OS Manager** share one library (API client, idempotency, masking,
   texts) in `modules/servers/iptvos/lib`. The provisioning module works
   without the addon.
+- **Apps & Integrations card:** each module has a `whmcs.json` and a
+  `logo.png`, so WHMCS lists **IPTV OS** and **IPTV OS Manager** under
+  *Provisioning* with a description, the developer IPTV OS, the logo and
+  links to iptv-os.com and the manual's *API & WHMCS* page, instead of
+  "Iptvos" under *Other* with "No description available" (IPT-583).
 - **Provisioning:** Create, Suspend, Unsuspend, Terminate, Renew, Change
   Package, Change Password and Test Connection on the panel's Reseller API v1;
   Sync from panel (admin) and Reset password (client). Every write carries an

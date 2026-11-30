@@ -33,6 +33,42 @@ final class ZipTest extends TestCase
         $this->assertSame((string) file_get_contents(dirname(__DIR__) . '/modules/servers/iptvos/lib/Zip.php'), $files['modules/servers/iptvos/lib/Zip.php']);
         $this->assertArrayHasKey('modules/addons/iptvos/hooks.php', $files);
         $this->assertArrayHasKey('modules/addons/iptvos/CHANGELOG.md', $files);
+        foreach (['servers', 'addons'] as $type) {
+            // The card in Apps & Integrations: without them WHMCS shows "Iptvos" under Other.
+            $this->assertArrayHasKey("modules/$type/iptvos/whmcs.json", $files);
+            $this->assertArrayHasKey("modules/$type/iptvos/logo.png", $files);
+        }
+    }
+
+    /**
+     * whmcs.json, the card in Apps & Integrations (developers.whmcs.com/advanced/json-file):
+     * both modules under Provisioning, named, described, by IPTV OS, with a logo of at most 500 px.
+     */
+    public function testAppsAndIntegrationsCards(): void
+    {
+        $names = ['servers' => 'IPTV OS', 'addons' => 'IPTV OS Manager'];
+        foreach ($names as $type => $name) {
+            $dir = dirname(__DIR__) . "/modules/$type/iptvos";
+            $j = json_decode((string) file_get_contents("$dir/whmcs.json"), true, 16, JSON_THROW_ON_ERROR);
+            $this->assertIsArray($j);
+            $this->assertSame('1.0', $j['schema']);
+            $this->assertSame("whmcs-$type", $j['type']);
+            $this->assertSame('iptvos', $j['name']);
+            $this->assertSame('provisioning', $j['category']);
+            $this->assertSame($name, $j['description']['name']);
+            $this->assertNotSame('', $j['description']['tagline']);
+            $this->assertNotSame('', $j['description']['long']);
+            $this->assertSame([['name' => 'IPTV OS', 'homepage' => 'https://iptv-os.com/']], $j['authors']);
+            $this->assertSame('https://docs.iptv-os.com/api-and-whmcs', $j['support']['docs_url']);
+            foreach ($j['support'] as $url) {
+                $this->assertStringStartsWith('https://', $url);
+            }
+            $this->assertSame('logo.png', $j['logo']['filename']);
+            $size = getimagesize("$dir/logo.png");
+            $this->assertIsArray($size);
+            $this->assertSame(IMAGETYPE_PNG, $size[2]);
+            $this->assertLessThanOrEqual(500, $size[0]);
+        }
     }
 
     public function testDirectoriesAreLeftOut(): void
