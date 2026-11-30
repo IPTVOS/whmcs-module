@@ -16,7 +16,15 @@ The first public version. Runs on WHMCS 9.0 and 9.1, PHP 8.2 to 8.4.
   Package, Change Password and Test Connection on the panel's Reseller API v1;
   Sync from panel (admin) and Reset password (client). Every write carries an
   `Idempotency-Key`, a renewal is keyed to its paid invoice, so a retry never
-  charges twice.
+  charges twice. A Create whose answer was lost and that runs again (Module
+  Create, a new key) adopts the service's line by its `external_ref` on
+  `username_taken` too, the error the panel gives first: the service goes
+  Active instead of staying Pending with "This username is taken".
+- **Module log:** the API key, line passwords and MAG portal URLs are masked
+  in every form they take, also in the panel's playlist links (Go's path
+  escaping: a password with `+ % ! @ = : ;` no longer shows in the `m3u`,
+  `m3u_plus` and `enigma2` URLs); the playlist path's password segment and
+  every `password=` value are masked by their place too.
 - **Setup wizard** (IPTV OS Manager › Setup): connect the panel (ping, the
   key's scopes, the allow-list check), the server and server group, the
   products from the panel's packages (hidden until Publish, prices only

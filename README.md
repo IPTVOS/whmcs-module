@@ -156,8 +156,11 @@ Every write sends `Idempotency-Key: whmcs:<serviceid>:<action>:<invoiceid|ts>`.
 - The other writes use the time of the call. Inside one call, a timeout, 429,
   502–504 or `idempotency_in_progress` is retried with the same key, so the
   panel answers the first result instead of running it again.
-- A **Create** whose answer was lost and that WHMCS runs again gets
-  `external_ref_taken`; the module then adopts the line it made the first time.
+- A **Create** whose answer was lost and that WHMCS (or the admin's **Module
+  Create**) runs again gets `username_taken` or `external_ref_taken`; the
+  module then looks the service's line up by its `external_ref` and adopts the
+  line it made the first time, without a second charge. Only when the service
+  has no line is the error shown.
 
 ## Client area
 
@@ -283,7 +286,9 @@ copy.
 ## Module log and activity
 
 Every call goes to WHMCS' module log (**System Logs › Module Log**, when
-enabled), with the API key, line passwords and MAG portal URLs masked.
+enabled), with the API key, line passwords and MAG portal URLs masked, also
+in the panel's playlist and API links whatever their encoding (the
+`/playlist/<user>/<password>/` segment and every `password=` value).
 
 With the addon active, every module function (Create, Renew, Suspend …),
 fix, import and sign-in link is also written to the addon's own table `mod_iptvos_activity`, whether the
