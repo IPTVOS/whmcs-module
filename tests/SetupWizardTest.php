@@ -334,6 +334,7 @@ final class SetupWizardTest extends TestCase
         $this->assertSame([[11, 'Line ID', 'on', '', ''], [12, 'Line ID', 'on', '', ''], [12, 'MAC address', '', 'on', 'on'], [13, 'Line ID', 'on', '', ''], [14, 'Line ID', 'on', '', '']], $fields);
         $this->assertSame(['pkg:1' => 11, 'pkg:2' => 12, 'pkg:3' => 13, 'pkg:4' => 14], SetupWhmcs::state()['products']);
         $this->assertSame(0.5, SetupWhmcs::state()['factor']);
+        $this->assertSame('iptvos', Setting::$values['ModuleHooks'] ?? null, 'WHMCS loads the module\'s hooks.php (the welcome e-mail\'s access details)');
 
         // again: the products are updated (package, type, server group), nothing is added
         $this->materialize($calls);
@@ -586,6 +587,18 @@ final class SetupWizardTest extends TestCase
         $this->assertFalse(SetupWizard::ipAllowed('not-an-ip', ['0.0.0.0/0']));
         $this->assertFalse(SetupWizard::ipAllowed('203.0.113.24', ['203.0.113.0/40', 'junk']));
         $this->assertSame(['lines:write'], SetupWizard::missingScopes(['lines:read', 'packages:read', 'account:admin']));
+    }
+
+    public function testModuleHooksKeepsTheOtherModules(): void
+    {
+        Setting::$values['ModuleHooks'] = 'cpanel, plesk';
+        $this->assertTrue(SetupWhmcs::loadModuleHooks());
+        $this->assertSame('cpanel,plesk,iptvos', Setting::$values['ModuleHooks']);
+        $this->assertFalse(SetupWhmcs::loadModuleHooks(), 'once');
+        $this->assertSame('cpanel,plesk,iptvos', Setting::$values['ModuleHooks']);
+        Setting::$values['ModuleHooks'] = '';
+        $this->assertTrue(SetupWhmcs::loadModuleHooks());
+        $this->assertSame('iptvos', Setting::$values['ModuleHooks']);
     }
 
     public function testTheAddonPageOpensTheWizardUntilAServerExists(): void

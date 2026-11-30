@@ -367,6 +367,24 @@ final class SetupWhmcs
         self::table('tblproducts')->where('id', $id)->update(['servertype' => 'iptvos', 'servergroup' => $serverGroup] + self::configOptions($options));
     }
 
+    /**
+     * WHMCS loads a server module's hooks.php only when "ModuleHooks" (a
+     * comma list) names the module, and adds it there only when an admin
+     * saves a product in Setup › Products – not for products made through
+     * the API. Without it the welcome e-mail has no access details
+     * (WelcomeMail, EmailPreSend). The other modules in the list stay.
+     * true = it was added.
+     */
+    public static function loadModuleHooks(): bool
+    {
+        $list = array_values(array_filter(array_map('trim', explode(',', Whmcs::setting('ModuleHooks'))), static fn (string $m): bool => $m !== ''));
+        if (in_array('iptvos', $list, true)) {
+            return false;
+        }
+        $list[] = 'iptvos';
+        return Whmcs::saveSetting('ModuleHooks', implode(',', $list));
+    }
+
     public static function money(float $v): string
     {
         return number_format(max(0.0, $v), 2, '.', '');

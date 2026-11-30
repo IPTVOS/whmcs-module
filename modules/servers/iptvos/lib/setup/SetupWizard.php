@@ -301,6 +301,7 @@ final class SetupWizard
             case 'emails':
                 $id = SetupWhmcs::saveMail(WelcomeMail::texts());
                 $n = SetupWhmcs::useMail($id, $this->productIds());
+                SetupWhmcs::loadModuleHooks();
                 SetupWhmcs::saveState(['mail' => $id, 'mail_skipped' => false]);
                 return $this->back('billing', 'success', $l->t('setup.mail_done', ['n' => $n]));
             case 'skip_emails':
@@ -426,6 +427,8 @@ final class SetupWizard
                 $fields += (int) SetupWhmcs::saveField($pid, SetupWhmcs::MAC);
             }
         }
+        // the products are made through the API: WHMCS would load the module's hooks.php (the welcome e-mail's access details) only after an admin saved one
+        SetupWhmcs::loadModuleHooks();
         // the wizard's products: the ones of this run and of earlier runs that still exist
         SetupWhmcs::saveState(['products' => $products + $this->stateProducts(), 'factor' => $factor, 'mode' => $mode, 'product_group' => $gid, 'published' => false]);
         $this->activity($l->t('setup.log_products', ['made' => $made, 'updated' => $updated]));
