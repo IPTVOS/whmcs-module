@@ -6,7 +6,9 @@
  * reconciliation with its summary e-mail and the low-credit alert
  * (lib/manager/Jobs.php), and the update check, which asks the panels (at
  * most every 12 hours) and, when the addon's setting says so, e-mails the
- * admins once per new module version.
+ * admins once per new module version. EmailPreSend: during an import of
+ * the panel's lines, WHMCS' admin "New Order Notification" of each line's
+ * order is held back (lib/manager/Import.php).
  */
 
 declare(strict_types=1);
@@ -70,6 +72,8 @@ if (class_exists(\WHMCS\Module\AbstractWidget::class) && !class_exists('IptvOsWi
 if (class_exists('IptvOsWidget', false)) {
     add_hook('AdminHomeWidgets', 1, static fn (): IptvOsWidget => new IptvOsWidget());
 }
+
+add_hook('EmailPreSend', 1, static fn (array $vars): array => \IptvOs\Whmcs\Importer::emailPreSend(Value::map($vars)));
 
 add_hook('DailyCronJob', 1, static function (): void {
     iptvos_hook_daily();

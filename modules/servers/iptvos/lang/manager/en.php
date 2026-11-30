@@ -181,6 +181,7 @@ return [
     'mgr.import_progress' => 'Importing: {done} of {n} lines',
     'mgr.import_continue' => 'Continue',
     'mgr.import_keep_open' => 'Keep this page open until the import is done.',
+    'mgr.import_waiting' => 'The panel\'s rate limit for the key is reached: the import goes on by itself in {s} seconds.',
     'mgr.import_done' => 'Import done: {done} imported, {failed} failed, {skipped} skipped.',
     'mgr.act_q' => 'Search',
     'mgr.act_q_hint' => 'Service #, idempotency key or error code',

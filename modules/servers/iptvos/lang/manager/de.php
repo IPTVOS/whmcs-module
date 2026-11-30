@@ -181,6 +181,7 @@ return [
     'mgr.import_progress' => 'Import läuft: {done} von {n} Lines',
     'mgr.import_continue' => 'Weiter',
     'mgr.import_keep_open' => 'Lassen Sie diese Seite offen, bis der Import fertig ist.',
+    'mgr.import_waiting' => 'Das Anfragelimit des Panels für den Schlüssel ist erreicht: Der Import geht in {s} Sekunden von selbst weiter.',
     'mgr.import_done' => 'Import fertig: {done} importiert, {failed} fehlgeschlagen, {skipped} übersprungen.',
     'mgr.act_q' => 'Suche',
     'mgr.act_q_hint' => 'Service-Nr., Idempotency-Key oder Fehlercode',

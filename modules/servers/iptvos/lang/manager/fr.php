@@ -181,6 +181,7 @@ return [
     'mgr.import_progress' => 'Import en cours : {done} lignes sur {n}',
     'mgr.import_continue' => 'Continuer',
     'mgr.import_keep_open' => 'Gardez cette page ouverte jusqu\'à la fin de l\'import.',
+    'mgr.import_waiting' => 'La limite de requêtes du panneau pour la clé est atteinte : l\'import reprend tout seul dans {s} secondes.',
     'mgr.import_done' => 'Import terminé : {done} importées, {failed} en échec, {skipped} ignorées.',
     'mgr.act_q' => 'Recherche',
     'mgr.act_q_hint' => 'N° de service, clé d\'idempotence ou code d\'erreur',

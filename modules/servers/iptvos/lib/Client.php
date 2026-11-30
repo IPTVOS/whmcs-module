@@ -12,6 +12,8 @@ final class ApiError extends \RuntimeException
         public readonly string $errorCode,
         string $message,
         public readonly int $httpStatus = 0,
+        /** The panel's Retry-After in seconds (a 429), 0 = none. */
+        public readonly int $retryAfter = 0,
     ) {
         parent::__construct($message);
     }
@@ -27,6 +29,12 @@ final class Client
 {
     /** The calls of one answer: retried with the same Idempotency-Key, so they cannot charge twice. */
     private const RETRY_STATUS = [429, 502, 503, 504];
+    /**
+     * A 429 whose Retry-After is longer is not retried here: the key's
+     * minute is used up (the panel says 60), and a retry after 1 and 2
+     * seconds only fails again. The caller gets rate_limited and the wait.
+     */
+    private const RETRY_AFTER_MAX = 5;
 
     /** @var callable(string,string,string,array<string>):void|null */
     private $log;
@@ -427,11 +435,15 @@ final class Client
             }
             $error = Value::map($data['error'] ?? null);
             $code = isset($error['code']) && is_string($error['code']) ? $error['code'] : '';
+            $wait = self::retryAfter($res->headers['retry-after'] ?? '');
+            if ($again && $res->status === 429 && $wait > self::RETRY_AFTER_MAX) {
+                $again = false;
+            }
             if ($again && (in_array($res->status, self::RETRY_STATUS, true) || $code === 'idempotency_in_progress')) {
                 ($this->sleep)($attempt + 1);
                 continue;
             }
-            throw $this->failure($res->status, $data);
+            throw $this->failure($res->status, $data, $res->status === 429 ? $wait : 0);
         }
     }
 
@@ -467,13 +479,20 @@ final class Client
         return $res->body;
     }
 
+    /** Retry-After in seconds (the panel sends seconds; a date or nothing = 0). */
+    public static function retryAfter(string $v): int
+    {
+        $v = trim($v);
+        return ctype_digit($v) ? min((int) $v, 3600) : 0;
+    }
+
     /**
      * The error of an answer that is not 2xx: the panel's code and message,
      * else one from the status.
      *
      * @param array<string,mixed>|null $data
      */
-    private function failure(int $status, ?array $data): ApiError
+    private function failure(int $status, ?array $data, int $retryAfter = 0): ApiError
     {
         $error = Value::map($data['error'] ?? null);
         $code = isset($error['code']) && is_string($error['code']) ? $error['code'] : '';
@@ -493,7 +512,7 @@ final class Client
                 ? $this->lang->t('api.not_found')
                 : $this->lang->t('api.http', ['status' => $status]);
         }
-        return new ApiError($code, $msg, $status);
+        return new ApiError($code, $msg, $status, $retryAfter);
     }
 
     /** @param list<string> $secrets */

@@ -96,7 +96,8 @@ final class WelcomeMailTest extends TestCase
     public function testTheHookIsRegistered(): void
     {
         $hooks = $GLOBALS['iptvos_test_hooks']['EmailPreSend'] ?? [];
-        $this->assertCount(1, $hooks);
-        $this->assertSame([], $hooks[0](['messagename' => 'Invoice Created', 'relid' => 1]));
+        $this->assertCount(2, $hooks, 'the addon\'s (the import) and the server module\'s');
+        $this->assertSame([], $hooks[0](['messagename' => 'New Order Notification', 'relid' => 1]), 'no import runs');
+        $this->assertSame([], $hooks[1](['messagename' => 'Invoice Created', 'relid' => 1]));
     }
 }

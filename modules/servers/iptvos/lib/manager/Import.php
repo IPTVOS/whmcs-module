@@ -5,7 +5,9 @@
 // (mod_iptvos_import, one batch); the import then works through the batch a
 // few lines per request, so 500 lines never hit PHP's time limit. Nothing is
 // charged: the line exists, WHMCS only gets its service, without invoice or
-// e-mail, and the line is linked to it (external_ref).
+// e-mail, and the line is linked to it (external_ref). The import keeps under
+// the key's rate limit (LINE_SECONDS); when the panel still answers 429, the
+// line stays planned and the import goes on after the panel's Retry-After.
 
 declare(strict_types=1);
 
@@ -16,6 +18,20 @@ final class Importer
     public const TABLE = 'mod_iptvos_import';
     /** Lines per request of the import. */
     public const CHUNK = 25;
+    /**
+     * The least time a line takes: it makes 4 panel calls (the line, the
+     * link, its access, the module's Sync), so at most 240 a minute – the
+     * panel allows a key 300 a minute and then answers 429 for the rest of it.
+     */
+    public const LINE_SECONDS = 1.0;
+    /** The shortest wait after a 429 (seconds), when the panel names none. */
+    public const MIN_WAIT = 10;
+    /** WHMCS' admin e-mail of every AddOrder (noemail is only the client's). */
+    public const ORDER_MAIL = 'New Order Notification';
+    /** @var \Closure(float):void|null the pause between lines (the tests do not wait) */
+    public static ?\Closure $sleep = null;
+    /** Whether an import runs in this request: EmailPreSend holds back the order notification. */
+    private static bool $running = false;
     /** AddOrder's cycles for a package's days */
     private const CYCLE_BY_OPTION = [
         'package_monthly' => 'monthly', 'package_quarterly' => 'quarterly',
@@ -264,29 +280,74 @@ final class Importer
     }
 
     /**
-     * Imports the next planned lines of a batch.
+     * Imports the next planned lines of a batch. A line the panel's rate
+     * limit stops stays planned (nothing of it is in the panel; a client
+     * made for it is found again by its e-mail), and the import waits the
+     * panel's Retry-After (waitSeconds) before the next line.
      *
-     * @return int how many were worked on (0 = the batch is done)
+     * @return int how many lines were finished (0 = the batch is done, or the import waits)
      */
     public static function next(string $batch, Panel $p, Client $c, ActivityLog $log, int $adminId = 0, int $n = self::CHUNK): int
     {
+        if (self::waitSeconds() > 0) {
+            return 0;
+        }
         $rows = array_values(array_filter(self::batch($batch), static fn (array $r): bool => Value::str($r['state'] ?? null) === 'planned' && Value::int($r['server_id'] ?? null) === $p->id));
         $rows = array_slice($rows, 0, $n);
         $gateway = null;
-        foreach ($rows as $r) {
-            $start = microtime(true);
-            $c->lastIdempotencyKey = '';
-            try {
-                $gateway ??= self::gateway();
-                $sid = self::one(Value::map($r['plan'] ?? null), $c, $gateway);
-                self::mark(Value::int($r['id'] ?? null), 'done', '', $sid);
-                $log->record(new Activity('import', $sid, true, '', '', $c->lastIdempotencyKey, $p->id, $adminId, (int) round((microtime(true) - $start) * 1000)));
-            } catch (ApiError $e) {
-                self::mark(Value::int($r['id'] ?? null), 'failed', $e->forWhmcs(), null);
-                $log->record(new Activity('import', 0, false, 'line ' . Value::int($r['line_id'] ?? null) . ': ' . $e->forWhmcs(), $e->errorCode, $c->lastIdempotencyKey, $p->id, $adminId));
+        $done = 0;
+        $last = null;
+        self::$running = true;
+        try {
+            foreach ($rows as $r) {
+                if ($last !== null) {
+                    $left = self::LINE_SECONDS - (microtime(true) - $last);
+                    if ($left > 0) {
+                        (self::$sleep ?? static function (float $s): void {
+                            usleep((int) round($s * 1e6));
+                        })($left);
+                    }
+                }
+                $start = $last = microtime(true);
+                $c->lastIdempotencyKey = '';
+                try {
+                    $gateway ??= self::gateway();
+                    $sid = self::one(Value::map($r['plan'] ?? null), $c, $gateway);
+                    self::mark(Value::int($r['id'] ?? null), 'done', '', $sid);
+                    $log->record(new Activity('import', $sid, true, '', '', $c->lastIdempotencyKey, $p->id, $adminId, (int) round((microtime(true) - $start) * 1000)));
+                } catch (ApiError $e) {
+                    if ($e->errorCode === 'rate_limited') {
+                        ManagerSettings::setState('import_wait_until', Db::now()->getTimestamp() + max($e->retryAfter, self::MIN_WAIT));
+                        break;
+                    }
+                    self::mark(Value::int($r['id'] ?? null), 'failed', $e->forWhmcs(), null);
+                    $log->record(new Activity('import', 0, false, 'line ' . Value::int($r['line_id'] ?? null) . ': ' . $e->forWhmcs(), $e->errorCode, $c->lastIdempotencyKey, $p->id, $adminId));
+                }
+                $done++;
             }
+        } finally {
+            self::$running = false;
         }
-        return count($rows);
+        return $done;
+    }
+
+    /** Seconds the import still waits for the panel's rate limit (0 = none). */
+    public static function waitSeconds(): int
+    {
+        return max(0, Value::int(ManagerSettings::state('import_wait_until')) - Db::now()->getTimestamp());
+    }
+
+    /**
+     * EmailPreSend: during an import WHMCS' admin "New Order Notification"
+     * of each AddOrder is not sent (AddOrder's noemail is the client's
+     * e-mail only): 500 lines would be 500 e-mails to the admins.
+     *
+     * @param array<string,mixed> $vars
+     * @return array<string,mixed>
+     */
+    public static function emailPreSend(array $vars): array
+    {
+        return self::$running && Value::str($vars['messagename'] ?? null) === self::ORDER_MAIL ? ['abortsend' => true] : [];
     }
 
     /** The first active payment gateway (AddOrder needs one; no invoice is made). */

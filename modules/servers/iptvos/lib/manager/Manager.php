@@ -287,6 +287,7 @@ final class Manager
         if (function_exists('set_time_limit')) {
             @set_time_limit(300);
         }
+        // during the wait for the panel's rate limit (a click on Continue too) nothing is sent
         Importer::next($batch, $p, ($this->client)($p), new DbActivityLog(), $this->adminId);
         $n = Importer::counts($batch);
         if ($n['planned'] > 0) {
@@ -762,10 +763,12 @@ final class Manager
         $l = $this->l;
         $total = max(1, $n['planned'] + $n['done'] + $n['failed']);
         $pct = (int) round(100 * ($n['done'] + $n['failed']) / $total);
+        $wait = Importer::waitSeconds();
         return '<div class="panel panel-default"><div class="panel-body"><p><strong>' . Html::e($l->t('mgr.import_progress', ['done' => $n['done'] + $n['failed'], 'n' => $total])) . '</strong></p>'
+            . ($wait > 0 ? '<p class="iptvos-muted" role="status">' . Html::e($l->t('mgr.import_waiting', ['s' => $wait])) . '</p>' : '')
             . '<div class="iptvos-meter" style="height:10px" role="progressbar" aria-valuenow="' . $pct . '" aria-valuemin="0" aria-valuemax="100"><span style="width:' . $pct . '%"></span></div>'
             . $this->form('import_run', '<input type="hidden" name="batch" value="' . Html::e($batch) . '"><p style="margin-top:12px"><button class="btn btn-default" id="iptvos-continue">' . Html::e($l->t('mgr.import_continue')) . '</button> <span class="iptvos-muted">' . Html::e($l->t('mgr.import_keep_open')) . '</span></p>', 'import')
-            . '<script>setTimeout(function(){var b=document.getElementById("iptvos-continue");if(b){b.disabled=true;b.form.submit();}},300);</script></div></div>';
+            . '<script>setTimeout(function(){var b=document.getElementById("iptvos-continue");if(b){b.disabled=true;b.form.submit();}},' . ($wait > 0 ? $wait * 1000 + 500 : 300) . ');</script></div></div>';
     }
 
     // ---- activity -----------------------------------------------------------------

@@ -9,6 +9,7 @@ namespace IptvOs\Whmcs\Tests;
 
 use IptvOs\Whmcs\Db;
 use IptvOs\Whmcs\DbActivityLog;
+use IptvOs\Whmcs\Importer;
 use IptvOs\Whmcs\Migrations;
 use IptvOs\Whmcs\Module;
 use IptvOs\Whmcs\Whmcs;
@@ -18,6 +19,8 @@ use WHMCS\Database\Capsule;
 final class World
 {
     public const NOW = '2026-11-29 09:00:00';
+    /** @var list<float> the import's pauses between lines (it does not wait in the tests) */
+    public static array $slept = [];
 
     /** A fresh WHMCS with the addon active; the admin (1 = Full Administrator) is logged in. */
     public static function make(int $admin = 1): FakePanel
@@ -29,6 +32,10 @@ final class World
         Setting::$values = [];
         Whmcs::$version = '9.1.2';
         Db::$now = new \DateTimeImmutable(self::NOW, new \DateTimeZone('UTC'));
+        self::$slept = [];
+        Importer::$sleep = static function (float $s): void {
+            self::$slept[] = $s;
+        };
         $_SESSION = ['adminid' => $admin];
         $GLOBALS['iptvos_test_localapi'] = [];
         $GLOBALS['iptvos_test_localapi_answer'] = ['result' => 'success'];
@@ -81,6 +88,7 @@ final class World
         Module::$transport = null;
         Whmcs::$version = null;
         Db::$now = null;
+        Importer::$sleep = null;
         Setting::$values = [];
         $_SESSION = [];
         $GLOBALS['iptvos_test_localapi_answers'] = [];

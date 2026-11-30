@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace IptvOs\Whmcs\Tests;
 
 use IptvOs\Whmcs\Activity;
+use IptvOs\Whmcs\Db;
 use IptvOs\Whmcs\DbActivityLog;
 use IptvOs\Whmcs\Importer;
 use IptvOs\Whmcs\ManagerSettings;
@@ -217,6 +218,11 @@ final class ImportTest extends TestCase
         }
         World::answer('AddOrder', ...$answers);
         World::answer('GetPaymentMethods', ['result' => 'success', 'paymentmethods' => ['paymentmethod' => [['module' => 'paypal']]]]);
+        $held = [];
+        Importer::$sleep = static function (float $s) use (&$held): void {
+            World::$slept[] = $s;
+            $held[] = Importer::emailPreSend(['messagename' => 'New Order Notification', 'relid' => 1]) + Importer::emailPreSend(['messagename' => 'Order Confirmation', 'relid' => 1]);
+        };
         for ($requests = 0; $requests < 30; $requests++) {
             $done = Importer::next($batch, $p, Panels::client($p), new DbActivityLog());
             if ($done === 0) {
@@ -225,6 +231,56 @@ final class ImportTest extends TestCase
         }
         $this->assertSame(20, $requests, '500 lines in 20 requests of 25');
         $this->assertSame(['planned' => 0, 'skipped' => 0, 'done' => 500, 'failed' => 0], Importer::counts($batch));
+        $this->assertCount(480, World::$slept, 'a pause before every line but the first of a request: 4 panel calls a second at most');
+        $this->assertLessThanOrEqual(Importer::LINE_SECONDS, max(World::$slept));
+        $this->assertSame(array_fill(0, 480, ['abortsend' => true]), $held, 'while the import runs, WHMCS\' admin order notification is held back, nothing else');
+        $this->assertSame([], Importer::emailPreSend(['messagename' => 'New Order Notification', 'relid' => 1]), 'after it, it goes again');
+    }
+
+    /** The key's rate limit: the line waits as planned, its order is removed, the import goes on after Retry-After. */
+    public function testTheRateLimitPausesTheImport(): void
+    {
+        $this->panel->on('GET /lines', 200, ['lines' => [
+            line(43, ['external_ref' => '', 'customer_email' => 'alex@example.com']),
+            line(44, ['external_ref' => '', 'customer_email' => 'new@example.net']),
+            line(45, ['external_ref' => '', 'customer_email' => 'alex@example.com']),
+        ], 'next_after' => null]);
+        $this->panel->on('GET /packages', 200, ['packages' => []]);
+        $p = Panels::find(1) ?? throw new \LogicException();
+        $batch = Importer::scan($p, Panels::client($p), self::OPT);
+        foreach ([43, 44, 45] as $line) {
+            $this->panel->on('GET /lines/' . $line, 200, line($line, ['external_ref' => '']));
+        }
+        $this->panel->on('POST /lines/43/external-ref', 200, line(43));
+        $limited = ['error' => ['code' => 'rate_limited', 'message' => 'Too many requests']];
+        $this->panel->on('POST /lines/44/external-ref', 429, $limited, ['retry-after' => '60'])->on('POST /lines/44/external-ref', 200, line(44));
+        $this->panel->on('POST /lines/45/external-ref', 200, line(45));
+        World::answer('GetPaymentMethods', ['result' => 'success', 'paymentmethods' => ['paymentmethod' => [['module' => 'paypal']]]]);
+        World::answer('AddClient', ['result' => 'success', 'clientid' => 300]);
+        World::answer('AddOrder', ['result' => 'success', 'orderid' => 900, 'serviceids' => '700'], ['result' => 'success', 'orderid' => 901, 'serviceids' => '701'],
+            ['result' => 'success', 'orderid' => 902, 'serviceids' => '702'], ['result' => 'success', 'orderid' => 903, 'serviceids' => '703']);
+
+        $this->assertSame(1, Importer::next($batch, $p, Panels::client($p), new DbActivityLog(), 1));
+        $this->assertSame(['planned' => 2, 'skipped' => 0, 'done' => 1, 'failed' => 0], Importer::counts($batch), 'line 44 is not failed: it waits');
+        $this->assertCount(1, array_filter($this->panel->requests, static fn (array $r): bool => $r['path'] === '/lines/44/external-ref'), 'no retry after 1 and 2 seconds: the minute is used up');
+        $this->assertSame(['CancelOrder', 'DeleteOrder'], array_slice(World::commands(), -2), 'its order is removed');
+        $this->assertSame(60, Importer::waitSeconds());
+        $this->assertSame([], array_filter(Capsule::$tables[Activity::TABLE], static fn (array $a): bool => $a['result'] !== 'success'), 'no error in the activity');
+        $html = (new \IptvOs\Whmcs\Manager('addonmodules.php?module=iptvos', 1))->handle(['page' => 'import'], ['do' => 'import_run', 'batch' => $batch, 'iptvos_csrf' => \IptvOs\Whmcs\Csrf::token()], 'POST')->html;
+        $this->assertStringContainsString('the import goes on by itself in 60 seconds', $html);
+        $this->assertStringContainsString('},60500);</script>', $html, 'the page sends itself again after the wait');
+
+        $requests = count($this->panel->requests);
+        $this->assertSame(0, Importer::next($batch, $p, Panels::client($p), new DbActivityLog(), 1), 'nothing during the wait');
+        $this->assertCount($requests, $this->panel->requests);
+
+        // WHMCS has the client made for line 44: the next try uses it
+        Capsule::$tables['tblclients'][] = ['id' => 300, 'firstname' => 'new', 'lastname' => 'Customer', 'email' => 'new@example.net'];
+        Db::$now = Db::now()->modify('+61 seconds');
+        $this->assertSame(0, Importer::waitSeconds());
+        $this->assertSame(2, Importer::next($batch, $p, Panels::client($p), new DbActivityLog(), 1));
+        $this->assertSame(['planned' => 0, 'skipped' => 0, 'done' => 3, 'failed' => 0], Importer::counts($batch));
+        $this->assertSame(1, count(array_filter(World::commands(), static fn (string $c): bool => $c === 'AddClient')), 'one client');
     }
 
     public function testServerSync(): void

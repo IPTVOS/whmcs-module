@@ -181,6 +181,7 @@ return [
     'mgr.import_progress' => 'Importando: {done} de {n} líneas',
     'mgr.import_continue' => 'Continuar',
     'mgr.import_keep_open' => 'Deje esta página abierta hasta que termine la importación.',
+    'mgr.import_waiting' => 'Se alcanzó el límite de peticiones del panel para la clave: la importación sigue sola en {s} segundos.',
     'mgr.import_done' => 'Importación hecha: {done} importadas, {failed} fallidas, {skipped} omitidas.',
     'mgr.act_q' => 'Buscar',
     'mgr.act_q_hint' => 'N.º de servicio, clave de idempotencia o código de error',

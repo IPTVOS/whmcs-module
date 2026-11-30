@@ -81,6 +81,26 @@ final class ClientTest extends TestCase
         $this->assertSame([1, 2], $this->slept);
     }
 
+    /** A 429 with a short Retry-After is retried; the panel's 60 seconds (the key's minute is used up) go to the caller. */
+    public function testRateLimitTellsTheWait(): void
+    {
+        $limited = ['error' => ['code' => 'rate_limited', 'message' => 'Too many requests']];
+        $p = (new FakePanel())->on('GET /lines/42', 429, $limited, ['retry-after' => '2'])->on('GET /lines/42', 200, line(42));
+        $this->assertSame(42, $this->client($p)->getLine(42)['id']);
+        $this->assertSame([1], $this->slept);
+
+        $p = (new FakePanel())->on('GET /lines/42', 429, $limited, ['retry-after' => '60']);
+        try {
+            $this->client($p)->getLine(42);
+            $this->fail('no error');
+        } catch (ApiError $e) {
+            $this->assertSame(['rate_limited', 429, 60], [$e->errorCode, $e->httpStatus, $e->retryAfter]);
+        }
+        $this->assertCount(1, $p->requests, 'not retried after 1 and 2 seconds');
+        $this->assertSame([], $this->slept);
+        $this->assertSame([0, 0, 3600, 5], [Client::retryAfter(''), Client::retryAfter('Wed, 21 Oct 2026 07:28:00 GMT'), Client::retryAfter('99999'), Client::retryAfter(' 5 ')]);
+    }
+
     public function testGivesUpAfterTheRetries(): void
     {
         $p = (new FakePanel())->timeout('POST /lines');

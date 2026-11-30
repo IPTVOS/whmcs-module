@@ -181,6 +181,7 @@ return [
     'mgr.import_progress' => 'Aktarılıyor: {n} hattan {done} tanesi',
     'mgr.import_continue' => 'Devam',
     'mgr.import_keep_open' => 'Aktarma bitene kadar bu sayfayı açık tutun.',
+    'mgr.import_waiting' => 'Panelin bu anahtar için istek sınırına ulaşıldı: aktarma {s} saniye sonra kendiliğinden sürer.',
     'mgr.import_done' => 'İçe aktarma tamam: {done} aktarıldı, {failed} başarısız, {skipped} atlandı.',
     'mgr.act_q' => 'Ara',
     'mgr.act_q_hint' => 'Hizmet no, idempotency anahtarı veya hata kodu',
