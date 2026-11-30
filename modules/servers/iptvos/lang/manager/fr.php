@@ -125,6 +125,7 @@ return [
     'mgr.why_stale_id' => 'Le service a enregistré la ligne {saved} ; le panneau relie la ligne {line}.',
     'mgr.why_missing' => 'Relié au service WHMCS #{ref}, qui n\'existe pas.',
     'mgr.why_other_server' => 'Relié au service WHMCS #{ref}, qui est sur un autre serveur.',
+    'mgr.why_elsewhere' => 'Relié ailleurs ({ref}), pas à un service WHMCS.',
     'mgr.services' => 'Services',
     'mgr.services_search' => 'N° de service ou nom d\'utilisateur',
     'mgr.no_services' => 'Aucun service trouvé.',

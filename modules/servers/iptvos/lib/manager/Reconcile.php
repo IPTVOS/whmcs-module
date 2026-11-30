@@ -268,7 +268,7 @@ final class Reconciler
                 $ref = Value::str($line['external_ref'] ?? null);
                 $out[] = $ref === ''
                     ? new Mismatch('link', 'link:' . $s->id, $s->id, $lineId, 'relink', $base + ['why' => 'no_ref'])
-                    : new Mismatch('link', 'link:' . $s->id, $s->id, $lineId, '', $base + ['why' => 'other_ref', 'ref' => $ref]);
+                    : new Mismatch('link', 'link:' . $s->id, $s->id, $lineId, '', $base + ['why' => ctype_digit($ref) ? 'other_ref' : 'elsewhere', 'ref' => $ref]);
                 continue;
             }
             if ($s->lineId > 0 && $s->lineId !== $lineId) {
@@ -314,7 +314,9 @@ final class Reconciler
             if ($ref === '' || isset($matched[$id]) || ($known[$ref] ?? null) === true) {
                 continue;
             }
-            $out[] = new Mismatch('no_service', 'no_service:' . $id, 0, $id, 'import', self::lineDetail($l) + ['ref' => $ref, 'why' => isset($known[$ref]) ? 'other_server' : 'missing']);
+            // a ref that is no service number ("otherbilling:480") is another billing system's
+            $why = !ctype_digit($ref) ? 'elsewhere' : (isset($known[$ref]) ? 'other_server' : 'missing');
+            $out[] = new Mismatch('no_service', 'no_service:' . $id, 0, $id, 'import', self::lineDetail($l) + ['ref' => $ref, 'why' => $why]);
         }
         foreach ($orders as $o) {
             $oid = Value::int($o['id'] ?? null);

@@ -125,6 +125,7 @@ return [
     'mgr.why_stale_id' => 'Der Service hat Line {saved} gespeichert; das Panel verknüpft Line {line}.',
     'mgr.why_missing' => 'Verknüpft mit WHMCS-Service #{ref}, den es nicht gibt.',
     'mgr.why_other_server' => 'Verknüpft mit WHMCS-Service #{ref}, der auf einem anderen Server liegt.',
+    'mgr.why_elsewhere' => 'Anderswo verknüpft ({ref}), nicht mit einem WHMCS-Service.',
     'mgr.services' => 'Services',
     'mgr.services_search' => 'Service-Nr. oder Benutzername',
     'mgr.no_services' => 'Keine Services gefunden.',

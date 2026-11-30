@@ -125,6 +125,7 @@ return [
     'mgr.why_stale_id' => 'El servicio guardó la línea {saved}; el panel enlaza la línea {line}.',
     'mgr.why_missing' => 'Enlazada con el servicio de WHMCS #{ref}, que no existe.',
     'mgr.why_other_server' => 'Enlazada con el servicio de WHMCS #{ref}, que está en otro servidor.',
+    'mgr.why_elsewhere' => 'Enlazada en otro sitio ({ref}), no con un servicio de WHMCS.',
     'mgr.services' => 'Servicios',
     'mgr.services_search' => 'N.º de servicio o nombre de usuario',
     'mgr.no_services' => 'No se encontraron servicios.',

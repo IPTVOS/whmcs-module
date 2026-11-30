@@ -145,6 +145,7 @@ final class ReconcileTest extends TestCase
         $this->assertSame([9, 7, 'Basic 30'], [$m['package:615']->detail['want'], $m['package:615']->detail['have'], $m['package:615']->detail['have_name']]);
         $this->assertSame('other_server', $m['no_service:81']->detail['why']);
         $this->assertSame('missing', $m['no_service:80']->detail['why']);
+        $this->assertSame(['elsewhere', 'shop-12'], [$m['no_service:82']->detail['why'], $m['no_service:82']->detail['ref']], 'no WHMCS service number: another system\'s');
         $c = $m['charge:3001'];
         $this->assertSame([612, 3001, 900, 'EUR', 'paid', '2026-11-20'], [$c->serviceId, $c->orderId, $c->detail['amount'], $c->detail['currency'], $c->detail['order_status'], $c->detail['at']]);
         $this->assertSame('#601 · Alex Moreno', $m['no_line:601']->detail['service']);

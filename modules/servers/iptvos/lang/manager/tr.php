@@ -125,6 +125,7 @@ return [
     'mgr.why_stale_id' => 'Hizmette hat {saved} kayıtlı; panel hat {line} ile bağlı.',
     'mgr.why_missing' => 'Var olmayan WHMCS hizmeti #{ref} ile bağlı.',
     'mgr.why_other_server' => 'Başka bir sunucudaki WHMCS hizmeti #{ref} ile bağlı.',
+    'mgr.why_elsewhere' => 'Başka bir yere bağlı ({ref}), bir WHMCS hizmetine değil.',
     'mgr.services' => 'Hizmetler',
     'mgr.services_search' => 'Hizmet no veya kullanıcı adı',
     'mgr.no_services' => 'Hizmet bulunamadı.',

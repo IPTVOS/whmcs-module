@@ -125,6 +125,7 @@ return [
     'mgr.why_stale_id' => 'The service saved line {saved}; the panel links line {line}.',
     'mgr.why_missing' => 'Linked to WHMCS service #{ref}, which does not exist.',
     'mgr.why_other_server' => 'Linked to WHMCS service #{ref}, which is on another server.',
+    'mgr.why_elsewhere' => 'Linked elsewhere ({ref}), not to a WHMCS service.',
     'mgr.services' => 'Services',
     'mgr.services_search' => 'Service # or username',
     'mgr.no_services' => 'No services found.',
