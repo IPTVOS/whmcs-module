@@ -22,7 +22,7 @@ final class WelcomeMailTest extends TestCase
         $this->panel = new FakePanel();
         Capsule::$tables['tblhosting'] = [['id' => 2311, 'packageid' => 11, 'server' => 1, 'username' => 'demo4821']];
         Capsule::$tables['tblproducts'] = [['id' => 11, 'servertype' => 'iptvos'], ['id' => 12, 'servertype' => 'cpanel']];
-        Capsule::$tables['tblservers'] = [['id' => 1, 'type' => 'iptvos', 'name' => 'IPTV OS – panel.example.com', 'hostname' => 'panel.example.com', 'secure' => 'on', 'port' => '', 'password' => 'ENCRYPTED==', 'accesshash' => '']];
+        Capsule::$tables['tblservers'] = [['id' => 1, 'type' => 'iptvos', 'name' => 'IPTV OS – panel.example.com', 'hostname' => 'panel.example.com', 'secure' => 'on', 'port' => 0, 'password' => 'ENCRYPTED==', 'accesshash' => '']]; // WHMCS keeps an empty Port as 0
         Capsule::$tables['tblcustomfields'] = [['id' => 5, 'type' => 'product', 'relid' => 11, 'fieldname' => 'Line ID|Line']];
         Capsule::$tables['tblcustomfieldsvalues'] = [['fieldid' => 5, 'relid' => 2311, 'value' => '8812']];
     }
@@ -71,6 +71,7 @@ final class WelcomeMailTest extends TestCase
             'iptv_server' => 'http://tv.example.net', 'iptv_line_type' => 'line',
             'iptv_m3u' => 'http://tv.example.net/get.php?username=demo4821&password=secret12&type=m3u_plus', 'iptv_portal' => '',
         ], $this->fields(['messagename' => 'IPTV access details', 'relid' => 2311]));
+        $this->assertSame('https://panel.example.com/api/v1/lines/8812/access', $this->panel->requests[0]['url'], 'Port 0 is no port');
     }
 
     public function testMergeFieldsOfAMagBox(): void

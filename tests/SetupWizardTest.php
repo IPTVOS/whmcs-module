@@ -271,6 +271,16 @@ final class SetupWizardTest extends TestCase
         $this->assertSame('', Capsule::$tables['tblservers'][0]['accesshash']);
         $this->assertCount(1, Capsule::$tables['tblservergroupsrel']);
         $this->assertContains('IPTV OS Manager setup: server #1 for https://panel.example.com', $GLOBALS['iptvos_test_activity']);
+
+        // WHMCS keeps the empty Port as 0: still the same panel, no second server
+        Capsule::$tables['tblservers'][0]['port'] = 0;
+        $this->assertSame('https://panel.example.com', SetupWhmcs::server(1)['base'] ?? '');
+        $this->assertSame(1, SetupWhmcs::serverFor('https://panel.example.com')['id'] ?? 0);
+        $html = $this->get('server');
+        $this->assertStringContainsString('Update</span>', $html);
+        $this->assertStringNotContainsString('Create</span><div class="iptvos-plan__what"><strong>Server &quot;', $html);
+        $this->post('server', 'server');
+        $this->assertCount(1, Capsule::$tables['tblservers'], 'updated, not added');
     }
 
     public function testASecondPanelGetsItsOwnServerInTheGroup(): void

@@ -36,7 +36,11 @@ The first public version. Runs on WHMCS 9.0 and 9.1, PHP 8.2 to 8.4.
   refreshes the update notice; the roll-back's page shows the version on
   disk; a foreign ref reads "Linked elsewhere"; **Reset password** has the
   card's indent; "Open in panel" on a panel without `PUBLIC_URL` says so
-  (`public_url_missing`) instead of "Internal server error".
+  (`public_url_missing`) instead of "Internal server error". A server
+  without a Port (WHMCS keeps it as `0`) is called without a port instead of
+  at `https://host:0`: the welcome e-mail has its Server row again, the
+  Manager reaches the panel, and running the wizard again updates the server
+  instead of adding a second one (IPT-584).
 - **Module log:** the API key, line passwords and MAG portal URLs are masked
   in every form they take, also in the panel's playlist links (Go's path
   escaping: a password with `+ % ! @ = : ;` no longer shows in the `m3u`,

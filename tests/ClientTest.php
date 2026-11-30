@@ -37,6 +37,11 @@ final class ClientTest extends TestCase
         $this->assertSame('https://panel.example.com:8443', Client::baseUrl('panel.example.com', true, '8443'));
         $this->assertSame('https://panel.example.com', Client::baseUrl('panel.example.com', true, '443'));
         $this->assertSame('https://panel.example.com:9000', Client::baseUrl('https://panel.example.com:9000', true, '8443'));
+        // WHMCS keeps an empty Port as 0 in tblservers: no port
+        $this->assertSame('https://panel.example.com', Client::baseUrl('panel.example.com', true, '0'));
+        $this->assertSame('http://panel.example.com', Client::baseUrl('panel.example.com', false, '0'));
+        $this->assertSame('https://panel.example.com:8443', Client::baseUrl('panel.example.com', true, ' 08443 '));
+        $this->assertSame('https://panel.example.com', Client::baseUrl('panel.example.com', true, '70000'));
     }
 
     public function testSendsKeyAndIdempotencyKey(): void

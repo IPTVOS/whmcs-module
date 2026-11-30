@@ -73,7 +73,8 @@ final class Client
 
     /**
      * The panel's address from WHMCS' server: the hostname (maybe with a
-     * scheme, a port or a path) and "Secure". Without a scheme: https.
+     * scheme, a port or a path) and "Secure". Without a scheme: https. An
+     * empty Port is kept as 0 in tblservers: no port, like ''.
      */
     public static function baseUrl(string $hostname, bool $secure = true, string $port = ''): string
     {
@@ -83,7 +84,9 @@ final class Client
         }
         $h = rtrim($h, '/');
         $h = preg_replace('~/api(/v1)?$~', '', $h) ?? $h;
-        if ($port !== '' && ctype_digit($port) && !preg_match('~^https?://[^/]+:\d+~i', $h)) {
+        $port = trim($port);
+        $port = ctype_digit($port) && (int) $port > 0 && (int) $port <= 65535 ? (string) (int) $port : '';
+        if ($port !== '' && !preg_match('~^https?://[^/]+:\d+~i', $h)) {
             $default = str_starts_with(strtolower($h), 'https://') ? '443' : '80';
             if ($port !== $default) {
                 $h = preg_replace('~^(https?://[^/]+)~i', '$1:' . $port, $h) ?? $h;

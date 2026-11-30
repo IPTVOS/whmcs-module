@@ -41,6 +41,8 @@ final class PanelsTest extends TestCase
         $this->assertSame(['encrypted'], [World::call('DecryptPassword')['password2']]);
         $this->assertSame(['http://old.example.net', true], [$old->base, $old->disabled], 'Secure off');
         $this->assertNull(Panels::find(4));
+        Capsule::$tables['tblservers'][0]['port'] = 0; // WHMCS keeps an empty Port as 0
+        $this->assertSame('https://panel.example.com', Panels::find(1)?->base);
         $this->assertSame('x', (new Panel(9, '', 'x', 'k'))->host());
         Capsule::$fail = new \RuntimeException('down');
         $this->assertSame([], Panels::all());
