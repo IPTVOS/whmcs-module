@@ -20,6 +20,18 @@ The first public version. Runs on WHMCS 9.0 and 9.1, PHP 8.2 to 8.4.
   Create, a new key) adopts the service's line by its `external_ref` on
   `username_taken` too, the error the panel gives first: the service goes
   Active instead of staying Pending with "This username is taken".
+- **Fixes from the full test on WHMCS 9.1.2** (IPT-577): the wizard adds
+  `iptvos` to WHMCS' `ModuleHooks`, so the welcome e-mail has its access
+  details after a wizard-only setup; the import's new clients always get a
+  password with a digit (WHMCS refused about 4 %); the import keeps under the
+  key's rate limit and waits the panel's `Retry-After` instead of failing
+  lines with `rate_limited`, and sends no admin *New Order Notification* per
+  line; a Renew the panel answers again for the same invoice is a success
+  with a note, so a queued Renew can be completed; the dashboard's **Test**
+  refreshes the update notice; the roll-back's page shows the version on
+  disk; a foreign ref reads "Linked elsewhere"; **Reset password** has the
+  card's indent; "Open in panel" on a panel without `PUBLIC_URL` says so
+  (`public_url_missing`) instead of "Internal server error".
 - **Module log:** the API key, line passwords and MAG portal URLs are masked
   in every form they take, also in the panel's playlist links (Go's path
   escaping: a password with `+ % ! @ = : ;` no longer shows in the `m3u`,

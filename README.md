@@ -92,7 +92,10 @@ Administrator can change anything; every form carries a CSRF token.
    have none. Its merge fields from the module (`hooks.php`, EmailPreSend):
    `{$iptv_server}`, `{$iptv_line_type}` (line/mag), `{$iptv_m3u}` and
    `{$iptv_portal}`; the login is WHMCS' `{$service_username}` and
-   `{$service_password}`. The text leaves out the password, the playlist and
+   `{$service_password}`. WHMCS runs a server module's `hooks.php` only when
+   its setting `ModuleHooks` names the module, which WHMCS itself adds only
+   when an admin saves a product: the wizard adds `iptvos` there (the other
+   entries stay). The text leaves out the password, the playlist and
    the portal (they hold the login): the client area shows them.
 5. **Billing:** who bills the customers – **My panel** (the storefront stays
    as it is) or **WHMCS**: `PUT /api/v1/storefront/external-urls` makes the
@@ -151,8 +154,10 @@ Errors show the panel's message and its stable code, e.g.
 Every write sends `Idempotency-Key: whmcs:<serviceid>:<action>:<invoiceid|ts>`.
 
 - **Renew** uses the service's newest paid invoice: a second Renew of the same
-  invoice (a retry, a second click) neither charges nor extends, and WHMCS
-  shows *Already renewed for invoice #N*.
+  invoice (a retry, a second click) neither charges nor extends. It is a
+  success – the line is renewed once for the invoice, so a Renew WHMCS queued
+  after a lost answer can be completed – and the activity notes *Already
+  renewed for invoice #N*.
 - The other writes use the time of the call. Inside one call, a timeout, 429,
   502–504 or `idempotency_in_progress` is retried with the same key, so the
   panel answers the first result instead of running it again.
@@ -259,7 +264,10 @@ can import or link them.
   e-mail of the line's customer account (or the first address in its notes)
   or made new; the product is the module's product with the line's package.
   A dry run shows the plan first; the import then runs 25 lines per request
-  until it is done.
+  until it is done, at most one line a second (4 panel calls each, under the
+  key's 300 a minute). When the panel still answers 429, the line stays
+  planned and the page goes on by itself after the panel's `Retry-After`.
+  WHMCS' admin e-mail *New Order Notification* is held back while it runs.
 - **Activity:** every module call and fix, searchable by service, key, error
   code, action, result, panel and day, and as CSV.
 - **Settings:** the defaults of new products (username, line type), how long
