@@ -4,6 +4,19 @@ One version for both modules in the zip: the provisioning module
 (`modules/servers/iptvos`) and the addon IPTV OS Manager
 (`modules/addons/iptvos`). Newest first.
 
+## 1.0.2 – 2026-11-30
+
+- **Renew in the client area opens WHMCS' renewal.** The button went to
+  `index.php?rp=/cart/service/{id}/renew`, a route WHMCS does not have, and
+  the client got WHMCS' "Oops" page. It now opens the page WHMCS' own Renew
+  button opens (`routePath('service-renewals-service')`, else
+  `index.php?rp=/service-renewals/{id}`) (IPT-626).
+- **Renew shows only when WHMCS offers the renewal:** WHMCS decides
+  (`ServiceOnDemandRenewal::isRenewable()`): on-demand renewals switched on
+  under *Settings › Ordering › On-demand renewals* or in the product's
+  override, the billing cycle allowed and today inside the renewal period.
+  Otherwise there is no Renew; Pay invoice and Upgrade are as before.
+
 ## 1.0.1 – 2026-11-30
 
 - **IPTV OS Manager is in the Addons menu after Activate.** WHMCS lists an

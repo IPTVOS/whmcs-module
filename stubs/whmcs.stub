@@ -26,6 +26,9 @@ namespace {
     function generate_token(string $type = 'form'): string {}
 
     function add_hook(string $hookPoint, int $priority, callable $function): void {}
+
+    /** A route's path with WHMCS' folder ("/index.php?rp=/service-renewals/982"); throws for an unknown route. */
+    function routePath(string $routeName, mixed ...$args): string {}
 }
 
 namespace WHMCS {
@@ -41,6 +44,15 @@ namespace WHMCS\Version {
     class SemanticVersion
     {
         public function getCanonical(): string {}
+    }
+}
+
+namespace WHMCS\Service {
+    class ServiceOnDemandRenewal
+    {
+        public static function factoryByServiceId(int $serviceId): ?self {}
+
+        public function isRenewable(): bool {}
     }
 }
 

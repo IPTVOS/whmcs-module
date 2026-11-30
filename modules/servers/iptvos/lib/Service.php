@@ -8,7 +8,7 @@ namespace IptvOs\Whmcs;
 
 final class Module
 {
-    public const VERSION = '1.0.1';
+    public const VERSION = '1.0.2';
     /** The newest api_version of the panel this module was made for. */
     public const API_VERSION = 1;
     /**
