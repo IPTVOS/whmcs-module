@@ -33,6 +33,10 @@ final class Manager
 {
     public const PAGES = ['dashboard', 'reconcile', 'import', 'activity', 'settings'];
     private const ICONS = ['dashboard' => 'tachometer-alt', 'reconcile' => 'balance-scale', 'import' => 'file-import', 'activity' => 'history', 'settings' => 'cog'];
+    /** The manual's page on WHMCS (also the Apps & Integrations card's docs link, whmcs.json). */
+    public const DOCS = 'https://docs.iptv-os.com/api-and-whmcs';
+    /** WHMCS' addon list at IPTV OS Manager's row (Configure › Access Control). */
+    public const ACCESS_CONTROL = 'configaddonmods.php#iptvos';
 
     public readonly Lang $l;
     private ManagerSettings $s;
@@ -358,6 +362,36 @@ final class Manager
             $out .= '<li' . ($key === $page ? ' class="active"' : '') . '><a href="' . Html::e(Html::link($this->link, ['page' => $key])) . '"><i class="fas fa-' . Html::e($icon) . '"></i>' . Html::e($label) . $badge . '</a></li>';
         }
         return $out . '</ul>' . $this->flash() . $body . '</div>';
+    }
+
+    /**
+     * The addon's links in WHMCS' sidebar (iptvos_sidebar): the pages, the
+     * setup (Full Administrator) and the updates, Import for the roles that
+     * may import. $current: a page, "setup" or "updates".
+     */
+    public function sidebar(string $current): string
+    {
+        $l = $this->l;
+        $open = Mismatches::counts()['all'];
+        $links = [];
+        foreach (self::PAGES as $p) {
+            if ($p !== 'import' || $this->may('import')) {
+                $links[$p] = [$l->t('mgr.tab_' . $p), self::ICONS[$p], Html::link($this->link, ['page' => $p])];
+            }
+        }
+        if ($this->role === Roles::FULL_ADMIN) {
+            $links['setup'] = [$l->t('setup.open'), 'magic', Html::link($this->link, ['page' => 'setup'])];
+        }
+        $links['updates'] = [$l->t('mgr.side_updates'), 'cloud-download-alt', Html::link($this->link, ['update' => 'status'])];
+        $links['docs'] = [$l->t('mgr.docs'), 'book', self::DOCS];
+        $out = '<div class="sidebar-header"><i class="fas fa-tv"></i> ' . Html::e($l->t('addon.name')) . '</div><ul class="menu iptvos-sidebar">';
+        foreach ($links as $key => [$label, $icon, $href]) {
+            $badge = $key === 'reconcile' && $open > 0 ? ' <span class="badge">' . $open . '</span>' : '';
+            $external = $key === 'docs' ? ' target="_blank" rel="noopener noreferrer"' : '';
+            // the page's own CSS is not on every addon page (an update's step): bold inline
+            $out .= '<li' . ($key === $current ? ' class="active"' : '') . '><a href="' . Html::e($href) . '"' . $external . ($key === $current ? ' style="font-weight:700"' : '') . '><i class="fas fa-fw fa-' . $icon . '"></i> ' . Html::e($label) . $badge . '</a></li>';
+        }
+        return $out . '</ul>';
     }
 
     private function form(string $do, string $inner, string $page = '', string $class = ''): string
@@ -882,7 +916,8 @@ final class Manager
             . $select('schedule', ['daily' => $l->t('mgr.schedule_daily'), 'off' => $l->t('mgr.schedule_off')], $s->get('schedule'))
             . $number('expiry_tolerance', 60) . '</div></div>';
         $right = '<div class="panel panel-default"><div class="panel-heading"><h3 class="panel-title">' . Html::e($l->t('mgr.set_roles')) . '</h3></div><div class="panel-body">'
-            . '<p><strong>' . Html::e($l->t('mgr.set_roles_see')) . '</strong><br>' . Html::e($see === [] ? '–' : implode(', ', $see)) . '<span class="help-block">' . Html::e($l->t('mgr.set_roles_see_help')) . '</span></p>'
+            . '<p><strong>' . Html::e($l->t('mgr.set_roles_see')) . '</strong><br>' . Html::e($see === [] ? '–' : implode(', ', $see)) . '<span class="help-block">' . Html::e($l->t('mgr.set_roles_see_help'))
+            . ($full ? ' <a href="' . self::ACCESS_CONTROL . '"><i class="fas fa-user-lock"></i> ' . Html::e($l->t('mgr.access_control')) . '</a>' : '') . '</span></p>'
             . $roleBoxes('roles_fix') . $roleBoxes('roles_import') . '</div></div>';
         $body = '<div class="row"><div class="col-md-6">' . $left . '</div><div class="col-md-6">' . $right . '</div></div>'
             . ($full ? '<button class="btn btn-primary"><i class="fas fa-save"></i> ' . Html::e($l->t('mgr.save')) . '</button>' : '<p class="iptvos-muted">' . Html::e($l->t('mgr.no_right_settings')) . '</p>');

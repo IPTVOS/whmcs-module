@@ -53,9 +53,12 @@ licence. The module never contacts anyone but your panel.
    and the server group.
    (Or let the setup wizard do steps 3 and 4, see *Setup wizard*.)
 5. Optional, recommended: **System Settings › Addon Modules › IPTV OS
-   Manager › Activate**, then **Configure** to choose the admin roles that
-   may open it (Access Control). Activating makes the addon's tables; it
-   checks the WHMCS and PHP versions first.
+   Manager › Activate**. Activating checks the WHMCS and PHP versions,
+   makes the addon's tables and, while no admin role has access yet, gives
+   it to the Full Administrator role (and to the activating admin's), so
+   **Addons › IPTV OS Manager** is in the menu right away. **Configure ›
+   Access Control** adds more roles; Activate and an update never take one
+   away.
 
 ## Setup wizard
 
@@ -237,6 +240,11 @@ can import or link them.
 ## IPTV OS Manager
 
 **Addons › IPTV OS Manager**, the admin roles WHMCS' Access Control lets in.
+WHMCS' sidebar on its pages links each of them: Dashboard, Reconciliation
+(with the open count), Import, Activity, Settings, **Run the setup**,
+**Updates** (the update notice or "up to date", the version and Roll back)
+and the docs, each for the roles that may use it (Import for the roles the
+settings let import, the setup for the Full Administrator).
 
 - **Dashboard:** panels reachable, the lowest credit balance, open
   mismatches, active services; per panel its status, latency, API version,

@@ -52,7 +52,8 @@ final class UpdatePage
 
     /**
      * The top of the addon's pages: the update banner, or with ?update=run
-     * (POST), done or rollback (POST) that step's result.
+     * (POST), done or rollback (POST) that step's result, status (the
+     * sidebar's Updates) the banner or that this is the newest version.
      *
      * @param array<string,mixed> $request $_REQUEST
      */
@@ -72,6 +73,11 @@ final class UpdatePage
             if ($done !== '') {
                 return $done;
             }
+        }
+        if ($step === 'status') {
+            // the sidebar's Updates: the notice, else whether this is the newest version
+            $banner = $this->banner();
+            return '<h2>' . self::h($this->l->t('mgr.side_updates')) . '</h2>' . ($banner !== '' ? $banner : self::widget($this->l, $this->updates, $this->link));
         }
         return $this->banner();
     }

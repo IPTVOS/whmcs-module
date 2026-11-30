@@ -27,6 +27,7 @@ require_once __DIR__ . '/Updater.php';
 require_once __DIR__ . '/UpdatePage.php';
 // the addon's management (IPTV OS Manager)
 require_once __DIR__ . '/manager/Base.php';
+require_once __DIR__ . '/manager/Access.php';
 require_once __DIR__ . '/manager/Panels.php';
 require_once __DIR__ . '/manager/Reconcile.php';
 require_once __DIR__ . '/manager/Import.php';

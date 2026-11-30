@@ -47,6 +47,71 @@ final class AddonTest extends TestCase
         $this->assertSame(4, Capsule::schema()->creates, 'the activity, the mismatches, the import, the panels');
     }
 
+    public function testActivatePutsTheAddonInTheAddonsMenu(): void
+    {
+        Capsule::$tables['tbladmins'] = [['id' => 1, 'roleid' => 1]];
+        $_SESSION['adminid'] = 1;
+        try {
+            $this->assertSame('success', iptvos_activate()['status']);
+            $this->assertSame('a:1:{i:1;a:1:{s:6:"iptvos";s:15:"IPTV OS Manager";}}', \WHMCS\Config\Setting::$values['AddonModulesPerms'], 'Addons › IPTV OS Manager for the Full Administrator');
+            $this->assertSame('1', Capsule::table('tbladdonmodules')->where('module', 'iptvos')->where('setting', 'access')->value('value'));
+
+            // an admin adds Support Operator; an upgrade keeps it
+            Capsule::$tables['tbladdonmodules'][0]['value'] = '1,3';
+            \WHMCS\Config\Setting::$values['AddonModulesPerms'] = serialize([1 => ['iptvos' => 'IPTV OS Manager'], 3 => ['iptvos' => 'IPTV OS Manager']]);
+            iptvos_upgrade(['version' => '1.0.0']);
+            $this->assertSame('1,3', Capsule::$tables['tbladdonmodules'][0]['value']);
+
+            // 1.0.0 activated without saving the Access Control: the upgrade fills the menu
+            Capsule::$tables['tbladdonmodules'][0]['value'] = '';
+            \WHMCS\Config\Setting::$values['AddonModulesPerms'] = 'a:0:{}';
+            iptvos_upgrade(['version' => '1.0.0']);
+            $this->assertSame('1', Capsule::$tables['tbladdonmodules'][0]['value']);
+            $this->assertStringContainsString('"iptvos"', \WHMCS\Config\Setting::$values['AddonModulesPerms']);
+        } finally {
+            \WHMCS\Config\Setting::$values = [];
+        }
+    }
+
+    public function testSidebar(): void
+    {
+        World::make();
+        $_SESSION['adminid'] = 1;
+        $_GET = ['page' => 'settings'];
+        $html = iptvos_sidebar(['modulelink' => 'addonmodules.php?module=iptvos']);
+        foreach (['<div class="sidebar-header"><i class="fas fa-tv"></i> IPTV OS Manager</div>', 'page=dashboard">', 'page=reconcile">', 'page=import">', 'page=activity">',
+            '<li class="active"><a href="addonmodules.php?module=iptvos&amp;page=settings" style="font-weight:700"><i class="fas fa-fw fa-cog"></i> Settings</a></li>', 'page=setup"><i class="fas fa-fw fa-magic"></i> Run the setup',
+            'update=status"><i class="fas fa-fw fa-cloud-download-alt"></i> Updates', 'href="https://docs.iptv-os.com/api-and-whmcs" target="_blank"'] as $want) {
+            $this->assertStringContainsString($want, $html, $want);
+        }
+        $_GET = ['module' => 'iptvos', 'update' => 'status'];
+        $this->assertStringContainsString('<li class="active"><a href="addonmodules.php?module=iptvos&amp;update=status" style="font-weight:700">', iptvos_sidebar([]));
+        $_GET = ['module' => 'iptvos'];
+        $this->assertStringContainsString('<li class="active"><a href="addonmodules.php?module=iptvos&amp;page=dashboard" style="font-weight:700">', iptvos_sidebar([]));
+        Capsule::$tables['tblservers'] = [];
+        $this->assertStringContainsString('<li class="active"><a href="addonmodules.php?module=iptvos&amp;page=setup" style="font-weight:700">', iptvos_sidebar([]), 'no server yet: the wizard is the page');
+        $_GET = [];
+        World::done();
+    }
+
+    public function testUpdatesPage(): void
+    {
+        World::make();
+        $_REQUEST = ['update' => 'status'];
+        try {
+            ob_start();
+            iptvos_output(['modulelink' => 'addonmodules.php?module=iptvos']);
+            $html = (string) ob_get_clean();
+        } finally {
+            $_REQUEST = [];
+            \WHMCS\Config\Setting::$values = [];
+        }
+        $this->assertStringContainsString('<h2>Updates</h2>', $html);
+        $this->assertStringContainsString('<td>' . Module::VERSION . '</td>', $html, 'the status with the version');
+        $this->assertStringNotContainsString('is available', $html);
+        World::done();
+    }
+
     public function testActivateRefusesWhmcsBelow9(): void
     {
         Whmcs::$version = '8.13.6-release.1';
@@ -183,7 +248,7 @@ final class AddonTest extends TestCase
     {
         $addon = self::functions(__DIR__ . '/../modules/addons/iptvos/iptvos.php');
         $server = self::functions(__DIR__ . '/../modules/servers/iptvos/iptvos.php');
-        $this->assertSame(['iptvos_config', 'iptvos_activate', 'iptvos_deactivate', 'iptvos_upgrade', 'iptvos_output'], array_values(array_filter($addon, static fn (string $f): bool => !str_starts_with($f, 'iptvos_addon_'))));
+        $this->assertSame(['iptvos_config', 'iptvos_activate', 'iptvos_deactivate', 'iptvos_upgrade', 'iptvos_output', 'iptvos_sidebar'], array_values(array_filter($addon, static fn (string $f): bool => !str_starts_with($f, 'iptvos_addon_'))));
         $this->assertSame([], array_values(array_intersect(array_map('strtolower', $addon), array_map('strtolower', $server))));
         // a server module may define ClientArea; an addon's clientarea would be the same function
         $this->assertNotContains('iptvos_clientarea', $addon);
