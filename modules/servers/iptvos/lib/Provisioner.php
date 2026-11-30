@@ -145,18 +145,20 @@ final class Provisioner
             try {
                 $line = $this->client->createLine($body, $key);
             } catch (ApiError $e) {
-                if ($e->errorCode === 'username_taken' && $s->settings->usernameStyle === 'email') {
+                if ($e->errorCode !== 'username_taken' && $e->errorCode !== 'external_ref_taken') {
+                    throw $e;
+                }
+                // made by an earlier try whose answer was lost (a new key: Module
+                // Create again, the key's 48 hours over): adopt it. The panel
+                // reports the taken username before the taken external_ref.
+                $line = $this->findByRef($s);
+                if ($line === null && $e->errorCode === 'username_taken' && $s->settings->usernameStyle === 'email') {
                     // nothing was kept for the key: it may carry the other name
                     $body['username'] = substr(Value::str($body['username'] ?? null), 0, 50) . '.' . $s->id;
                     $this->store->saveCredentials($s->id, $body['username'], $password);
                     $line = $this->client->createLine($body, $key);
-                } elseif ($e->errorCode === 'external_ref_taken') {
-                    // made by an earlier try whose answer was lost: adopt it
-                    $line = $this->findByRef($s);
-                    if ($line === null) {
-                        throw $e;
-                    }
-                } else {
+                }
+                if ($line === null) {
                     throw $e;
                 }
             }

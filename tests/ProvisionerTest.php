@@ -97,7 +97,8 @@ final class ProvisionerTest extends TestCase
 
     public function testEmailUsernameFallsBackWhenTaken(): void
     {
-        $this->panel->fail('POST /lines', 'username_taken', 'Username taken.', 409)->on('POST /lines', 201, line(42, ['username' => 'jane.doetv.501']));
+        $this->panel->fail('POST /lines', 'username_taken', 'Username taken.', 409)->on('POST /lines', 201, line(42, ['username' => 'jane.doetv.501']))
+            ->on('GET /lines', 200, ['lines' => []]);
         $this->assertSame('success', $this->prov()->create($this->svc([], new Settings(['package' => 7], 'line', 'email'))));
         $w = $this->panel->writes();
         $this->assertSame('jane.doetv', $w[0]['body']['username']);
@@ -113,6 +114,29 @@ final class ProvisionerTest extends TestCase
         $this->assertSame('success', $this->prov()->create($this->svc()));
         $this->assertSame([501 => 42], $this->store->lines);
         $this->assertCount(1, $this->panel->writes(), 'no second line, no second charge');
+    }
+
+    /** IPT-574: Module Create again after a lost answer has a new key; the panel says the username is taken. */
+    public function testCreateAdoptsTheLineWhenItsUsernameIsTaken(): void
+    {
+        foreach (['fixed' => new Settings(['package' => 7]), 'email' => new Settings(['package' => 7], 'line', 'email')] as $style => $settings) {
+            $this->setUp();
+            $this->panel->fail('POST /lines', 'username_taken', 'This username is taken. Choose another one.', 409)
+                ->on('GET /lines', 200, ['lines' => [line(42, ['username' => 'demo1234', 'external_ref' => '501'])]]);
+            $this->assertSame('success', $this->prov()->create($this->svc([], $settings)), $style);
+            $this->assertSame([501 => 42], $this->store->lines, $style);
+            $this->assertCount(1, $this->panel->writes(), $style . ': no second line, no second charge');
+            $this->assertStringContainsString('external_ref=501', $this->panel->requests[1]['url'], $style);
+        }
+    }
+
+    public function testCreateUsernameTakenByAnotherLine(): void
+    {
+        $this->panel->fail('POST /lines', 'username_taken', 'This username is taken. Choose another one.', 409)
+            ->on('GET /lines', 200, ['lines' => []]);
+        $this->assertSame('This username is taken. Choose another one. [username_taken]', $this->prov()->create($this->svc()));
+        $this->assertSame([], $this->store->lines);
+        $this->assertCount(1, $this->panel->writes());
     }
 
     public function testCreateWhenTheLineExists(): void
