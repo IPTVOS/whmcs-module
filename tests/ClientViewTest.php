@@ -8,9 +8,11 @@ use IptvOs\Whmcs\ClientContext;
 use IptvOs\Whmcs\ClientView;
 use IptvOs\Whmcs\Lang;
 use IptvOs\Whmcs\Module;
+use IptvOs\Whmcs\Whmcs;
 use PHPUnit\Framework\TestCase;
 use WHMCS\Config\Setting;
 use WHMCS\Database\Capsule;
+use WHMCS\Service\ServiceOnDemandRenewal;
 
 /** The client area's view (lib/ClientView.php) and its template. */
 final class ClientViewTest extends TestCase
@@ -28,6 +30,9 @@ final class ClientViewTest extends TestCase
     protected function tearDown(): void
     {
         Setting::$values = [];
+        ServiceOnDemandRenewal::$renewable = [];
+        ServiceOnDemandRenewal::$fail = null;
+        $GLOBALS['iptvos_test_routes'] = [];
     }
 
     /** @return array<string,mixed> Provisioner::clientArea() of an active line */
@@ -47,7 +52,7 @@ final class ClientViewTest extends TestCase
 
     private function ctx(array $over = []): ClientContext
     {
-        return new ClientContext(...array_merge(['serviceId' => 501, 'cycle' => 'Annually'], $over));
+        return new ClientContext(...array_merge(['serviceId' => 501, 'cycle' => 'Annually', 'renewable' => true], $over));
     }
 
     /** @return array<string,mixed> */
@@ -80,7 +85,7 @@ final class ClientViewTest extends TestCase
         $this->assertSame(Module::VERSION, $v['version']);
         $this->assertFalse($v['powered'], 'no "Powered by IPTV OS" unless the addon setting says so');
         $this->assertSame('', $v['accent']);
-        $this->assertSame('index.php?rp=/cart/service/501/renew', $v['renew_url']);
+        $this->assertSame('index.php?rp=/service-renewals/501', $v['renew_url'], 'WHMCS offers the renewal');
         $this->assertSame('', $v['upgrade_url'], 'no upgrade path');
         $this->assertSame('', $v['invoice_url']);
         $this->assertStringStartsWith('<svg class="iptvos-ca__i"', $v['icons']['copy']);
@@ -203,8 +208,9 @@ final class ClientViewTest extends TestCase
         $this->assertSame('', $v['renew_url'], 'an open invoice is the renewal');
         $this->assertSame('upgrade.php?type=package&id=501', $v['upgrade_url']);
         $this->assertSame('submitticket.php', $v['support_url']);
-        $this->assertSame('', $this->view([], ['cycle' => 'Free Account'])['renew_url'], 'nothing to renew');
-        $this->assertSame('', $this->view([], ['cycle' => 'One Time'])['renew_url']);
+        $this->assertSame('', $this->view([], ['renewable' => false])['renew_url'], 'WHMCS does not offer the renewal: no Renew');
+        $this->assertSame('', $this->view(['expired' => true], ['renewable' => false])['renew_url'], 'nor in the notice of an expired line');
+        $this->assertSame('index.php?rp=/service-renewals/501', $this->view(['expired' => true])['renew_url'], 'Renew now');
         $v = $this->view(['status' => 'suspended'], ['whmcsStatus' => 'Suspended', 'upgradable' => true]);
         $this->assertSame(['', ''], [$v['renew_url'], $v['upgrade_url']], 'WHMCS renews and upgrades active services only');
         $this->assertSame('', $this->view(['expired' => true], ['upgradable' => true])['upgrade_url'], 'renew first');
@@ -214,6 +220,27 @@ final class ClientViewTest extends TestCase
         $this->assertSame(['clientarea.php?action=productdetails&id=501&modop=custom&a=ResetPassword', $GLOBALS['iptvos_test_token']], [$v['reset_url'], $v['reset_token']]);
         $this->assertSame('', $this->view(['status' => 'suspended'], ['whmcsStatus' => 'Suspended'])['reset_url']);
         $this->assertSame('', $this->view(['kind' => 'mag', 'portal' => 'http://tv.example.net/c/', 'mac_list' => '00:1A:79:00:00:01'])['reset_url'], 'a MAG box has no password');
+    }
+
+    public function testRenewUrl(): void
+    {
+        $this->assertSame('index.php?rp=/service-renewals/501', $this->ctx()->renewUrl(), 'no routePath() answer: WHMCS\' route by hand');
+        $GLOBALS['iptvos_test_routes'] = ['service-renewals-service' => '/portal/index.php?rp=/service-renewals/%s'];
+        $this->assertSame('/portal/index.php?rp=/service-renewals/982', $this->ctx(['serviceId' => 982])->renewUrl(), 'WHMCS\' routePath(), with its folder');
+        $this->assertSame('/portal/index.php?rp=/service-renewals/501', $this->view()['renew_url']);
+        $this->assertSame('', $this->view([], ['unpaidInvoiceId' => 77])['renew_url']);
+    }
+
+    /** Renew only when WHMCS' own button would show: WHMCS' ServiceOnDemandRenewal decides. */
+    public function testRenewable(): void
+    {
+        ServiceOnDemandRenewal::$renewable = [501 => true, 502 => false];
+        $this->assertTrue(Whmcs::renewable(501), 'renewals on, the cycle allowed, inside the renewal period');
+        $this->assertFalse(Whmcs::renewable(502), 'renewals off, the cycle not allowed or before the renewal period');
+        $this->assertFalse(Whmcs::renewable(503), 'no such service');
+        $this->assertFalse(Whmcs::renewable(0));
+        ServiceOnDemandRenewal::$fail = new \RuntimeException('database down');
+        $this->assertFalse(Whmcs::renewable(501), 'WHMCS fails: no Renew rather than an error page');
     }
 
     public function testError(): void
@@ -245,15 +272,16 @@ final class ClientViewTest extends TestCase
             'tbladdonmodules' => [['module' => 'iptvos', 'setting' => 'client_accent', 'value' => '#0F766E'],
                 ['module' => 'iptvos', 'setting' => 'client_powered', 'value' => 'on'], ['module' => 'other', 'setting' => 'client_accent', 'value' => '#000000']],
         ];
+        ServiceOnDemandRenewal::$renewable = [501 => true];
         $c = ClientContext::fromParams(['serviceid' => 501, 'pid' => 4, 'status' => 'Active', 'model' => new FakeModel('Quarterly')]);
-        $this->assertSame([501, 'Active', 'Quarterly', 3, 77, true, '/portal', '#0f766e', true, 'DD.MM.YYYY'],
-            [$c->serviceId, $c->whmcsStatus, $c->cycle, $c->months(), $c->unpaidInvoiceId, $c->upgradable, $c->webRoot, $c->accent, $c->powered, $c->dateFormat]);
+        $this->assertSame([501, 'Active', 'Quarterly', 3, 77, true, '/portal', '#0f766e', true, 'DD.MM.YYYY', true],
+            [$c->serviceId, $c->whmcsStatus, $c->cycle, $c->months(), $c->unpaidInvoiceId, $c->upgradable, $c->webRoot, $c->accent, $c->powered, $c->dateFormat, $c->renewable]);
         $this->assertSame('/portal/modules/servers/iptvos/assets', ClientView::build($this->raw(), Lang::get('en'), $c, self::NOW)['assets']);
 
         Setting::$values['SystemURL'] = 'https://billing.example.com';
         Capsule::$tables['tbladdonmodules'] = []; // the addon is not active
         $c = ClientContext::fromParams(['serviceid' => 503, 'pid' => 9, 'billingcycle' => 'Monthly']);
-        $this->assertSame([0, false, '', '', false, 'Active', 1], [$c->unpaidInvoiceId, $c->upgradable, $c->webRoot, $c->accent, $c->powered, $c->whmcsStatus, $c->months()]);
+        $this->assertSame([0, false, '', '', false, 'Active', 1, false], [$c->unpaidInvoiceId, $c->upgradable, $c->webRoot, $c->accent, $c->powered, $c->whmcsStatus, $c->months(), $c->renewable]);
         $this->assertSame('/modules/servers/iptvos/assets', ClientView::build($this->raw(), Lang::get('en'), $c, self::NOW)['assets']);
 
         Capsule::$fail = new \RuntimeException('database down');

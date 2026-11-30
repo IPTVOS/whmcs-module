@@ -60,6 +60,15 @@ function generate_token(string $type = 'form'): string
     return $GLOBALS['iptvos_test_token'];
 }
 
+/** @var array<string,string> route → its path, "%s" the first argument (WHMCS throws for any other route) */
+$GLOBALS['iptvos_test_routes'] = [];
+
+function routePath(string $route, mixed ...$args): string
+{
+    $path = $GLOBALS['iptvos_test_routes'][$route] ?? throw new \RuntimeException('no route ' . $route);
+    return sprintf($path, ...$args);
+}
+
 function logActivity(string $message, int $userId = 0): void
 {
     $GLOBALS['iptvos_test_activity'][] = $message;

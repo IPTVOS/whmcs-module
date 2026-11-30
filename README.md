@@ -203,8 +203,10 @@ service's page:
 - **Summary:** the line's state (Active, Trial, Suspended, Blocked, Expired),
   the package, the expiry with "in N days" and a term bar (amber in the last 7
   days, red once expired) and the connections. **Renew** opens WHMCS'
-  on-demand renewal (`index.php?rp=/cart/service/{id}/renew`, for an active
-  service with a recurring cycle), **Upgrade** WHMCS' upgrade page
+  on-demand renewal (`index.php?rp=/service-renewals/{id}`) and shows only
+  when WHMCS' own Renew button would: on-demand renewals switched on
+  (*Settings › Ordering › On-demand renewals*, or the product's override),
+  the billing cycle allowed and today inside the renewal period. **Upgrade** WHMCS' upgrade page
   (`upgrade.php?type=package&id={id}`, when the product has upgrade products).
   An open invoice of the service replaces Renew with **Pay invoice**.
 - **Set up your device:** tabs Smart TV / IPTV apps (Xtream login), M3U,
@@ -387,7 +389,7 @@ API v1 has no field for them yet.
 ./test.sh                  # php -l and PHPUnit on each PHP, PHPStan, coverage, the zip
 ./build.sh                 # dist/iptvos-whmcs-<version>.zip
 scripts/ci.sh              # the CI: shellcheck, test.sh on PHP 8.2, 8.3 and 8.4
-scripts/release.sh 1.0.1   # the zip and its SHA256SUMS; --publish: the tag and the GitHub release
+scripts/release.sh 1.0.2   # the zip and its SHA256SUMS; --publish: the tag and the GitHub release
 ```
 
 `test.sh` takes the PHPs in `PHP_BINS` (the CI tests 8.2, 8.3 and 8.4),

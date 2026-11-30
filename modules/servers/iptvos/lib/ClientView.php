@@ -28,6 +28,7 @@ final class ClientContext
         public readonly string $accent = '',
         public readonly bool $powered = false,
         public readonly string $dateFormat = '',
+        public readonly bool $renewable = false,
     ) {
     }
 
@@ -52,7 +53,15 @@ final class ClientContext
             accent: self::color(Whmcs::addonSetting('client_accent')),
             powered: Value::bool(Whmcs::addonSetting('client_powered')),
             dateFormat: Whmcs::setting('DateFormat'),
+            renewable: Whmcs::renewable($id),
         );
+    }
+
+    /** WHMCS' on-demand renewal page of the service (the route its own Renew button uses). */
+    public function renewUrl(): string
+    {
+        $path = Whmcs::routePath('service-renewals-service', $this->serviceId);
+        return $path !== '' ? $path : 'index.php?rp=/service-renewals/' . $this->serviceId;
     }
 
     /** "#0f766e" / "#0F7" as given, anything else "" (it goes into a style attribute). */
@@ -199,7 +208,8 @@ final class ClientView
     /**
      * Renew, Upgrade and Pay invoice with WHMCS' own pages. An open invoice
      * comes first: paying it is the renewal. Renew (WHMCS' on-demand
-     * renewal) only for an active service with a recurring cycle.
+     * renewal) only for an active service WHMCS offers it for (its on-demand
+     * renewal settings and period), as WHMCS' own button.
      *
      * @return array<string,string>
      */
@@ -209,7 +219,7 @@ final class ClientView
         $active = strtolower($c->whmcsStatus) === 'active';
         return [
             'invoice_url' => $c->unpaidInvoiceId > 0 ? 'viewinvoice.php?id=' . $c->unpaidInvoiceId : '',
-            'renew_url' => $c->unpaidInvoiceId === 0 && $active && $c->months() > 0 ? 'index.php?rp=/cart/service/' . $id . '/renew' : '',
+            'renew_url' => $c->unpaidInvoiceId === 0 && $active && $c->renewable ? $c->renewUrl() : '',
             'upgrade_url' => $c->upgradable && $active && $state !== 'expired' ? 'upgrade.php?type=package&id=' . $id : '',
             'support_url' => 'submitticket.php',
         ];

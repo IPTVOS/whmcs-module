@@ -107,6 +107,34 @@ namespace WHMCS\Version {
     }
 }
 
+namespace WHMCS\Service {
+
+    /** WHMCS' on-demand renewal of a service: whether it offers it now, per service id. */
+    final class ServiceOnDemandRenewal
+    {
+        /** @var array<int,bool> service id → renewable now; a service not here is unknown (null) */
+        public static array $renewable = [];
+        public static ?\Throwable $fail = null;
+
+        private function __construct(private bool $now)
+        {
+        }
+
+        public static function factoryByServiceId(int $serviceId): ?self
+        {
+            if (self::$fail !== null) {
+                throw self::$fail;
+            }
+            return isset(self::$renewable[$serviceId]) ? new self(self::$renewable[$serviceId]) : null;
+        }
+
+        public function isRenewable(): bool
+        {
+            return $this->now;
+        }
+    }
+}
+
 namespace WHMCS\Config {
 
     final class Setting

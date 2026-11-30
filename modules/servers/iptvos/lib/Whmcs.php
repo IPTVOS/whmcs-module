@@ -92,6 +92,37 @@ final class Whmcs
         }
     }
 
+    /**
+     * Whether WHMCS offers the service's on-demand renewal now, as its own
+     * Renew button does: renewals switched on (Settings › Ordering or the
+     * product's override), the cycle allowed, today inside the renewal period.
+     * WHMCS decides (ServiceOnDemandRenewal); without it, false.
+     */
+    public static function renewable(int $serviceId): bool
+    {
+        if ($serviceId <= 0 || !class_exists(\WHMCS\Service\ServiceOnDemandRenewal::class)) {
+            return false;
+        }
+        try {
+            return \WHMCS\Service\ServiceOnDemandRenewal::factoryByServiceId($serviceId)?->isRenewable() ?? false;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /** The path of a WHMCS route (its routePath(), with the folder), "" when WHMCS has no such route. */
+    public static function routePath(string $route, int|string ...$args): string
+    {
+        if (!function_exists('routePath')) {
+            return '';
+        }
+        try {
+            return Value::str(\routePath($route, ...$args));
+        } catch (\Throwable) {
+            return '';
+        }
+    }
+
     /** A setting of the addon IPTV OS Manager (tbladdonmodules), "" when unset or not active. */
     public static function addonSetting(string $name): string
     {
