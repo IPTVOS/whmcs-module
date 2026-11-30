@@ -1,20 +1,41 @@
-# IPTV OS – WHMCS module
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/IPTVOS/.github/main/assets/banners/whmcs-module-dark.svg">
+  <img alt="IPTVOS WHMCS module: sell IPTV OS lines from WHMCS: provisioning and a management addon." src="https://raw.githubusercontent.com/IPTVOS/.github/main/assets/banners/whmcs-module-light.svg" width="100%">
+</picture>
 
-WHMCS modules for IPTV OS panels, in one zip:
+<p align="center">
+  <a href="https://github.com/IPTVOS/whmcs-module/releases"><img alt="Release" src="https://img.shields.io/github/v/release/IPTVOS/whmcs-module?style=flat-square&labelColor=0b1220&color=34d399&label=release"></a>
+  <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d399?style=flat-square&labelColor=0b1220"></a>
+  <a href="https://iptv-os.com"><img alt="Website" src="https://img.shields.io/badge/website-iptv--os.com-34d399?style=flat-square&labelColor=0b1220"></a>
+  <a href="https://docs.iptv-os.com/api-and-whmcs"><img alt="Docs" src="https://img.shields.io/badge/docs-docs.iptv--os.com-34d399?style=flat-square&labelColor=0b1220"></a>
+</p>
 
-- **IPTV OS** (`modules/servers/iptvos/`), the provisioning module: WHMCS
-  creates, suspends, unsuspends, renews, changes and deletes lines in your
-  panel through its Reseller API v1, and your clients see their access
-  details in the WHMCS client area.
-- **IPTV OS Manager** (`modules/addons/iptvos/`), the addon: a dashboard of
-  your panels, the reconciliation of WHMCS against the panels (also daily on
-  WHMCS' cron), the import of existing lines, the activity record, bulk
-  actions, settings and an admin home widget. The provisioning module works
-  without it.
+<p align="center"><b>Sell IPTV OS lines from WHMCS 9: a provisioning module and the IPTV OS Manager addon. MIT.</b></p>
 
-Both share one library (`modules/servers/iptvos/lib/`) and one version (see
-`CHANGELOG.md`). MIT licence (see `LICENSE`); the panel keeps its own
-licence. The module never contacts anyone but your panel.
+<p align="center">
+  <a href="https://github.com/IPTVOS/whmcs-module/releases">Download</a> ·
+  <a href="https://docs.iptv-os.com/api-and-whmcs">Docs</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="https://iptv-os.com">IPTV OS</a>
+</p>
+
+WHMCS modules for IPTV OS panels, in one zip: the **IPTV OS** provisioning
+module (`modules/servers/iptvos/`) and the **IPTV OS Manager** addon
+(`modules/addons/iptvos/`). Both share one library
+(`modules/servers/iptvos/lib/`) and one version (see `CHANGELOG.md`).
+
+## Features
+
+- **Provisioning**: WHMCS creates, suspends, unsuspends, renews, changes and
+  deletes lines in your panel through its Reseller API v1.
+- **Client area**: your clients see their access details in WHMCS.
+- **IPTV OS Manager**: a dashboard of your panels, reconciliation of WHMCS
+  against the panels (also daily on WHMCS' cron), import of existing lines,
+  the activity record, bulk actions and an admin home widget. The
+  provisioning module works without it.
+- **Setup wizard** and a **Test Connection** that checks the key's scopes.
+- **Five languages**: English, German, Turkish, French and Spanish.
+- **Talks only to your panel**: the module never contacts anyone else.
 
 ## Requirements
 
@@ -400,3 +421,28 @@ Each version is a tag `v<version>` and a GitHub release with the zip and
 its `SHA256SUMS` (`scripts/release.sh <version> --publish`). The IPTV OS
 panel pins the release it ships by its checksum, and its release signs that
 checksum with the release key, which the one-click update checks.
+
+## Documentation
+
+- [docs.iptv-os.com/api-and-whmcs](https://docs.iptv-os.com/api-and-whmcs): the panel side (API keys, Reseller API).
+- [CHANGELOG.md](CHANGELOG.md): what each version changes.
+
+## Contributing
+
+Bug reports and pull requests are welcome. See the organization's
+[CONTRIBUTING.md](https://github.com/IPTVOS/.github/blob/main/CONTRIBUTING.md);
+security problems go to [SECURITY.md](https://github.com/IPTVOS/.github/blob/main/SECURITY.md), not to issues.
+
+## Licence
+
+[MIT](LICENSE). The IPTV OS panel keeps its own licence. The IPTV OS name and
+logo are not covered by the MIT licence.
+
+---
+
+<p align="center">
+  <sub>Made by <a href="https://iptv-os.com">IPTV OS</a> ·
+  <a href="https://docs.iptv-os.com">Docs</a> ·
+  <a href="https://github.com/IPTVOS">GitHub</a> ·
+  <a href="https://discord.gg/V3rVVaVP2H">Discord</a></sub>
+</p>
