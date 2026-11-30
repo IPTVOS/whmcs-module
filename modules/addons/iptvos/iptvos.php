@@ -169,7 +169,7 @@ function iptvos_output(array $vars): void
     $problem = $problem !== null ? '<div class="alert alert-danger">' . htmlspecialchars($problem, ENT_QUOTES, 'UTF-8') . '</div>' : '';
     if (Value::str($request['update'] ?? null) !== '') {
         // an update's step: its result, the status with Roll back
-        echo $problem . $top . iptvos_addon_status($l, $updates->backupRow());
+        echo $problem . $top . iptvos_addon_status($l, $updates->backupRow(), $updates->installed ?? Module::VERSION);
         return;
     }
     $m = new Manager($link, Whmcs::adminId(), $l, banner: $top);
@@ -238,7 +238,7 @@ function iptvos_addon_setup_send(SetupPage $page): void
  *
  * @param array{string,string}|null $backup label, HTML
  */
-function iptvos_addon_status(Lang $l, ?array $backup = null): string
+function iptvos_addon_status(Lang $l, ?array $backup = null, string $version = Module::VERSION): string
 {
     $h = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
     $whmcs = Whmcs::version();
@@ -251,7 +251,7 @@ function iptvos_addon_status(Lang $l, ?array $backup = null): string
         $activity = $e->getMessage();
     }
     $rows = [
-        [$l->t('addon.version'), Module::VERSION],
+        [$l->t('addon.version'), $version],
         [$l->t('addon.whmcs'), ($whmcs !== '' ? $whmcs : $l->t('addon.unknown')) . ($problem === null ? ' – ' . $l->t('addon.supported') : '')],
         [$l->t('addon.php'), PHP_VERSION],
         [$l->t('addon.activity'), $activity],

@@ -44,6 +44,13 @@ final class UpdatePage
     }
 
     /**
+     * The version the module's files are now when this request swapped them
+     * (an update or a roll-back), null = Module::VERSION: this request still
+     * has the classes of before loaded, so the constant is the old one.
+     */
+    public ?string $installed = null;
+
+    /**
      * The top of the addon's pages: the update banner, or with ?update=run
      * (POST), done or rollback (POST) that step's result.
      *
@@ -219,6 +226,7 @@ final class UpdatePage
             return $this->alert('danger', $e->key === 'update.stuck' ? $e->text($l) : $l->t('update.failed', ['reason' => $e->text($l)])) . $this->banner();
         }
         Whmcs::logActivity('IPTV OS module updated from ' . Module::VERSION . ' to ' . $a->release->version . ' (one-click, backup kept)');
+        $this->installed = $a->release->version;
         // this request has the old classes loaded: the new code migrates on the next page (a POST with the token)
         return $this->alert('success', $l->t('update.files_replaced', ['new' => $a->release->version]))
             . $this->finishForm('iptvos-update-finish')
@@ -288,6 +296,7 @@ final class UpdatePage
             return $this->alert('danger', $e->key === 'update.stuck' ? $e->text($l) : $l->t('update.rollback_failed', ['reason' => $e->text($l)]));
         }
         Whmcs::logActivity('IPTV OS module rolled back from ' . Module::VERSION . ' to ' . $version);
+        $this->installed = $version;
         return $this->alert('success', $l->t('update.rolled_back', ['version' => $version]));
     }
 

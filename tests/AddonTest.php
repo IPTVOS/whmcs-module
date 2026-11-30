@@ -106,6 +106,7 @@ final class AddonTest extends TestCase
         Capsule::$schema = new \Illuminate\Database\Schema\Builder();
         $html = iptvos_addon_status(\IptvOs\Whmcs\Lang::get('de'));
         $this->assertStringContainsString('alert-danger', $html);
+        $this->assertStringContainsString('<td>0.9.0</td>', iptvos_addon_status(\IptvOs\Whmcs\Lang::get('en'), null, '0.9.0'), 'after a roll-back: the version on disk');
         $this->assertStringContainsString('fehlt: Addon deaktivieren und wieder aktivieren', $html);
         World::done();
     }

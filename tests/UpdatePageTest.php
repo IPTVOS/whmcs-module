@@ -181,8 +181,11 @@ final class UpdatePageTest extends TestCase
 
         $this->assertStringContainsString('Roll back did not run: only a Full Administrator', $this->page(2)->handle('POST', ['update' => 'rollback', 'token' => 'tok3n']));
         $this->assertStringContainsString('the form has expired', $this->page()->handle('POST', ['update' => 'rollback', 'token' => 'wrong']));
-        $html = $this->page()->handle('POST', ['update' => 'rollback', 'token' => 'tok3n']);
+        $page = $this->page();
+        $this->assertNull($page->installed);
+        $html = $page->handle('POST', ['update' => 'rollback', 'token' => 'tok3n']);
         $this->assertStringContainsString('Version ' . Module::VERSION . ' is back.', $html);
+        $this->assertSame(Module::VERSION, $page->installed, 'the status table below shows the version on disk, not the constant loaded before the swap');
         $this->assertSame("<?php // server " . Module::VERSION . "\n", $this->tree->read('servers/iptvos/iptvos.php'));
         $this->assertNull($this->page()->backupRow());
         $this->assertStringContainsString('Roll back did not run: there is no backup.', $this->page()->handle('POST', ['update' => 'rollback', 'token' => 'tok3n']));
