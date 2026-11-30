@@ -158,9 +158,12 @@ Every write sends `Idempotency-Key: whmcs:<serviceid>:<action>:<invoiceid|ts>`.
   success – the line is renewed once for the invoice, so a Renew WHMCS queued
   after a lost answer can be completed – and the activity notes *Already
   renewed for invoice #N*.
-- The other writes use the time of the call. Inside one call, a timeout, 429,
+- The other writes use the time of the call. Inside one call, a timeout,
   502–504 or `idempotency_in_progress` is retried with the same key, so the
-  panel answers the first result instead of running it again.
+  panel answers the first result instead of running it again. A 429 is
+  retried only when its `Retry-After` is at most 5 s; a longer one (the
+  panel sends 60 when the key's minute is used up) fails at once with
+  `rate_limited` and the wait.
 - A **Create** whose answer was lost and that WHMCS (or the admin's **Module
   Create**) runs again gets `username_taken` or `external_ref_taken`; the
   module then looks the service's line up by its `external_ref` and adopts the
