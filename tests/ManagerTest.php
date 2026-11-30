@@ -115,6 +115,13 @@ final class ManagerTest extends TestCase
         $this->assertStringContainsString('No activity yet.', $html);
     }
 
+    public function testHeaderOfOnePanel(): void
+    {
+        Capsule::$tables['tblservers'] = array_slice(Capsule::$tables['tblservers'], 0, 1);
+        $this->assertStringContainsString('Module 1.0.0 · 1 panel<', $this->get());
+        $this->assertStringContainsString('Modul 1.0.0 · 1 Panel<', $this->manager(1, 'de')->handle([], [])->html);
+    }
+
     public function testDashboardOfAPanelThatIsDownOrLow(): void
     {
         \IptvOs\Whmcs\Module::$transport = (new FakePanel())

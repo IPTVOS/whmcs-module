@@ -4,6 +4,7 @@
 
 return [
     'mgr.header_version' => 'Modül {version} · {n} panel',
+    'mgr.header_version_one' => 'Modül {version} · 1 panel',
     'mgr.docs' => 'Belgeler',
     'mgr.tab_dashboard' => 'Pano',
     'mgr.tab_reconcile' => 'Mutabakat',
