@@ -1,0 +1,33 @@
+{
+    "schema": "1.0",
+    "type": "whmcs-addons",
+    "name": "iptvos",
+    "license": "MIT",
+    "category": "provisioning",
+    "description": {
+        "name": "IPTV OS Manager",
+        "tagline": "Your IPTV OS panels in WHMCS: dashboard, reconciliation, import and bulk actions.",
+        "long": "The addon of the IPTV OS provisioning module, in the same zip. A dashboard of your panels, the reconciliation of WHMCS against the panels (also daily on WHMCS' cron), the import of existing lines, the activity record, bulk actions, a setup wizard and an admin home widget. It needs the provisioning module (modules/servers/iptvos); the provisioning module works without it.",
+        "features": [
+            "Setup wizard: connect a panel and turn its packages into products",
+            "Daily reconciliation of WHMCS against your panels",
+            "Import of existing lines with their clients",
+            "Activity record, bulk actions and an admin home widget"
+        ]
+    },
+    "logo": {
+        "filename": "logo.png"
+    },
+    "support": {
+        "homepage": "https://iptv-os.com/",
+        "learn_more": "https://iptv-os.com/features/resellers",
+        "support_url": "https://iptv-os.com/customer/support",
+        "docs_url": "https://docs.iptv-os.com/api-and-whmcs"
+    },
+    "authors": [
+        {
+            "name": "IPTV OS",
+            "homepage": "https://iptv-os.com/"
+        }
+    ]
+}
